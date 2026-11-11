@@ -11,6 +11,7 @@ import math
 from app.models.scenario import (
     HORIZON_HOURS,
     BatterySpec,
+    BillingSpec,
     CampusScenario,
     EVChargingSpec,
     GridSpec,
@@ -67,7 +68,8 @@ def build_default_scenario() -> CampusScenario:
         description=(
             "Synthetic, deterministic 24-hour campus scenario: 400 kW solar peak, "
             "~650 kW peak building demand, 800 kWh battery, 240 kWh EV fleet requirement. "
-            "Illustrative data only."
+            "Illustrative data only. Assumed: demand charge 15 INR/kW (daily-equivalent) and "
+            "battery wear 3 INR per kWh cycled - neither is a verified price."
         ),
         solar_generation_kw=solar_profile_kw(),
         building_demand_kw=list(BUILDING_DEMAND_KW),
@@ -76,4 +78,5 @@ def build_default_scenario() -> CampusScenario:
         battery=BatterySpec(),
         ev=EVChargingSpec(),
         grid=GridSpec(),
+        billing=BillingSpec(),
     )

@@ -64,7 +64,7 @@ def test_a_scenario_fetched_from_the_api_can_be_edited_and_posted_back(client):
 def test_weights_and_solver_options_are_accepted(client):
     response = client.post("/api/optimization/run", json={
         "weights": {"energy_cost_weight": 1.0, "carbon_price_inr_per_kg": 10.0,
-                    "peak_demand_charge_inr_per_kw": 0.0},
+                    "demand_charge_weight": 0.0},
         "solver": {"time_limit_seconds": 10, "mip_rel_gap": 1e-8},
     })
     assert response.status_code == 200

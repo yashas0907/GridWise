@@ -1,41 +1,62 @@
 """Request-side models: objective weights, solver options, baseline policy."""
 
+from typing import Any
+
 from pydantic import Field, model_validator
 
 from app.models.scenario import HORIZON_HOURS, CampusScenario, StrictModel
 
+MAX_SOLVER_TIME_LIMIT_SECONDS = 10.0
+
 
 class OptimizationWeights(StrictModel):
-    """Weights of the three objective terms. All terms end up in INR.
+    """How much the optimizer cares about each term. Weights steer the optimizer only:
+    they never change the bill or any other reported cost metric.
 
-    objective = energy_cost_weight   * sum_h( tariff[h]    * grid[h] * dt )     [INR]
-              + carbon_price         * sum_h( intensity[h] * grid[h] * dt )     [INR]
-              + peak_demand_charge   * max_h( grid[h] )                          [INR]
+    objective = energy_cost_weight   * energy charge                                   [INR]
+              + demand_charge_weight * demand charge                                   [INR]
+              + carbon_price_inr_per_kg * sum_h( intensity[h] * grid[h] * dt )         [INR]
+              + battery wear cost                                                      [INR]
 
-    The carbon price and the demand charge are *modelling assumptions*, not real tariffs.
+    The energy and demand charges come from the scenario's billing settings. The battery
+    wear cost comes from ``scenario.battery.wear_cost_inr_per_kwh`` and is unweighted
+    because it is a cost the campus actually incurs. The carbon price is objective-only:
+    it is never billed.
     """
 
     energy_cost_weight: float = Field(
         1.0, ge=0, le=1000, allow_inf_nan=False,
-        description="Dimensionless multiplier on the electricity purchase cost.",
+        description="Dimensionless multiplier on the billed energy charge in the objective.",
+    )
+    demand_charge_weight: float = Field(
+        1.0, ge=0, le=1000, allow_inf_nan=False,
+        description="Dimensionless multiplier on the billed demand charge in the objective.",
     )
     carbon_price_inr_per_kg: float = Field(
         2.0, ge=0, le=1000, allow_inf_nan=False,
-        description="Internal carbon price: INR charged per kg CO2e emitted.",
-    )
-    peak_demand_charge_inr_per_kw: float = Field(
-        15.0, ge=0, le=100_000, allow_inf_nan=False,
         description=(
-            "Daily-equivalent demand charge: INR charged per kW of the highest hourly "
-            "grid import over the 24-hour horizon."
+            "OBJECTIVE-ONLY ASSUMPTION: internal carbon price in INR per kg CO2e. Steers the "
+            "optimizer toward cleaner hours; never added to the bill."
         ),
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_moved_field(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "peak_demand_charge_inr_per_kw" in data:
+            raise ValueError(
+                "weights.peak_demand_charge_inr_per_kw was removed: the demand charge is a "
+                "billing setting now. Set the price in scenario.billing.demand_charge_inr_per_kw "
+                "and its importance to the optimizer in weights.demand_charge_weight."
+            )
+        return data
 
 
 class SolverOptions(StrictModel):
     time_limit_seconds: float = Field(
-        30.0, gt=0, le=120, allow_inf_nan=False,
-        description="Wall-clock limit for the HiGHS solver.",
+        MAX_SOLVER_TIME_LIMIT_SECONDS, gt=0, le=MAX_SOLVER_TIME_LIMIT_SECONDS,
+        allow_inf_nan=False,
+        description="Wall-clock limit for the HiGHS solver, at most 10 seconds.",
     )
     mip_rel_gap: float = Field(
         1e-6, ge=0, le=0.1, allow_inf_nan=False,

@@ -17,9 +17,13 @@ Decision variables (T = 24 hours; all continuous >= 0 unless noted)
 
 Objective (INR)
 ---------------
-    min  sum_t (w_cost*tariff[t] + carbon_price*intensity[t]) * grid[t] * dt
-         + demand_charge * peak
-         + eps * sum_t curtail[t] * dt           (tiny tie-breaker, see below)
+    min  sum_t (w_energy*tariff[t] + carbon_price*intensity[t]) * grid[t] * dt
+         + w_demand * demand_charge * peak
+         + wear/2 * sum_t (charge[t] + discharge[t]) * dt   (battery wear, unweighted)
+         + eps * sum_t curtail[t] * dt                       (tiny tie-breaker, see below)
+
+``tariff`` and ``demand_charge`` are the scenario's billing settings; the weights only
+scale them inside the objective, so they never change the reported bill.
 
 Constraints: energy balance, battery dynamics with efficiencies, SOC limits,
 charge/discharge power limits, no simultaneous charge+discharge (via ``mode``),
@@ -112,7 +116,11 @@ def build_problem(
         weights.energy_cost_weight * tariff + weights.carbon_price_inr_per_kg * intensity
     ) * dt
     c[lay.span(lay.curtail)] = CURTAILMENT_TIEBREAK_INR_PER_KWH * dt
-    c[lay.peak] = weights.peak_demand_charge_inr_per_kw
+    c[lay.peak] = weights.demand_charge_weight * scenario.billing.demand_charge_inr_per_kw
+    # Battery wear: half the per-kWh-cycled cost on charging, half on discharging.
+    half_wear = 0.5 * bat.wear_cost_inr_per_kwh * dt
+    c[lay.span(lay.charge)] += half_wear
+    c[lay.span(lay.discharge)] += half_wear
 
     # ---- variable bounds --------------------------------------------------------
     lower = np.zeros(lay.size)
@@ -196,9 +204,12 @@ def build_problem(
 
 
 def _status_from_result(res) -> SolverStatus:
-    # scipy.optimize.milp: 0 optimal, 1 iteration/time limit, 2 infeasible, 3 unbounded, 4 other
+    """Map scipy's status code to ours. Only status 0 *with* a solution counts as optimal.
+
+    scipy.optimize.milp: 0 optimal, 1 iteration/time limit, 2 infeasible, 3 unbounded, 4 other.
+    """
     if res.status == 0:
-        return "optimal"
+        return "optimal" if res.x is not None else "error"
     if res.status == 1:
         return "time_limit_feasible" if res.x is not None else "time_limit_no_solution"
     if res.status == 2:
@@ -287,10 +298,10 @@ def optimize_schedule(
                 "disp": False,
             },
         )
-    except ValueError as exc:  # malformed problem data
+    except Exception as exc:  # malformed problem data or an internal solver failure
         now = time.perf_counter()
         return OptimizerOutcome(
-            "error", f"Solver rejected the problem: {exc}", None, None, None,
+            "error", f"Solver failed: {type(exc).__name__}: {exc}", None, None, None,
             now - solve_started, now - started, problem.layout.size, n_binary, n_rows,
         )
     solve_seconds = time.perf_counter() - solve_started

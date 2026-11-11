@@ -43,6 +43,9 @@ INVALID_SCENARIOS = {
     "EV energy cannot fit window": with_change(["ev", "required_energy_kwh"], 601.0),
     "EV arrival hour 24": with_change(["ev", "available_from_hour"], 24),
     "zero grid limit": with_change(["grid", "max_import_kw"], 0.0),
+    "negative demand charge": with_change(["billing", "demand_charge_inr_per_kw"], -1.0),
+    "negative battery wear cost": with_change(["battery", "wear_cost_inr_per_kwh"], -0.5),
+    "NaN battery wear cost": with_change(["battery", "wear_cost_inr_per_kwh"], float("nan")),
 }
 
 
@@ -67,8 +70,10 @@ def test_other_models_reject_bad_values():
     for bad in (
         lambda: GridSpec(max_import_kw=-5),
         lambda: OptimizationWeights(carbon_price_inr_per_kg=-1),
-        lambda: OptimizationWeights(peak_demand_charge_inr_per_kw=float("nan")),
+        lambda: OptimizationWeights(demand_charge_weight=float("nan")),
+        lambda: OptimizationWeights(demand_charge_weight=-1),
         lambda: SolverOptions(time_limit_seconds=0),
+        lambda: SolverOptions(time_limit_seconds=10.5),  # capped at 10 s
         lambda: HourWindow(start_hour=10, end_hour=10),
         lambda: HourWindow(start_hour=0, end_hour=25),
     ):

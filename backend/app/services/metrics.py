@@ -22,38 +22,70 @@ from app.models.scenario import TIME_STEP_HOURS, CampusScenario
 def compute_metrics(
     scenario: CampusScenario, schedule: HourlySchedule, weights: OptimizationWeights
 ) -> ScheduleMetrics:
+    """All metrics for one schedule.
+
+    Bill: only ``scenario.tariff_inr_per_kwh`` and ``scenario.billing``. Wear: only
+    ``scenario.battery.wear_cost_inr_per_kwh``. ``weights`` are used for exactly two
+    fields - ``carbon_penalty_inr`` and ``objective_value_inr`` - and nothing else.
+    """
     dt = TIME_STEP_HOURS
+    battery = scenario.battery
     grid = np.asarray(schedule.grid_import_kw, dtype=float)
     solar = np.asarray(scenario.solar_generation_kw, dtype=float)
     solar_used = np.asarray(schedule.solar_used_kw, dtype=float)
     tariff = np.asarray(scenario.tariff_inr_per_kwh, dtype=float)
     intensity = np.asarray(scenario.grid_carbon_kg_per_kwh, dtype=float)
 
+    # Energy.
+    grid_import = float(grid.sum() * dt)
     total_solar = float(solar.sum() * dt)
     solar_utilized = float(solar_used.sum() * dt)
-    energy_cost = float((tariff * grid).sum() * dt)
+    intake = grid_import + solar_utilized  # all electricity the campus took in
     peak = float(grid.max())
-    demand_charge = weights.peak_demand_charge_inr_per_kw * peak
+
+    # Bill (billing settings only).
+    energy_cost = float((tariff * grid).sum() * dt)
+    demand_charge = scenario.billing.demand_charge_inr_per_kw * peak
+    billed = energy_cost + demand_charge
+
+    # Battery.
+    charged = float(np.sum(schedule.battery_charge_kw) * dt)
+    discharged = float(np.sum(schedule.battery_discharge_kw) * dt)
+    wear_cost = 0.5 * battery.wear_cost_inr_per_kwh * (charged + discharged)
+    cycles = (charged + discharged) / (2.0 * battery.capacity_kwh)
+
+    # Carbon and objective (the only place weights appear).
     emissions = float((intensity * grid).sum() * dt)
     carbon_penalty = weights.carbon_price_inr_per_kg * emissions
+    objective = (
+        weights.energy_cost_weight * energy_cost
+        + weights.demand_charge_weight * demand_charge
+        + carbon_penalty
+        + wear_cost
+    )
 
     return ScheduleMetrics(
-        total_grid_import_kwh=float(grid.sum() * dt),
+        total_grid_import_kwh=grid_import,
         total_solar_generation_kwh=total_solar,
         solar_utilized_kwh=solar_utilized,
         solar_curtailed_kwh=float(np.sum(schedule.solar_curtailed_kw) * dt),
         renewable_self_consumption_ratio=(solar_utilized / total_solar) if total_solar > 0 else None,
+        solar_share_of_consumption=(solar_utilized / intake) if intake > 1e-9 else None,
+        peak_grid_demand_kw=peak,
         energy_cost_inr=energy_cost,
         demand_charge_inr=demand_charge,
-        total_electricity_cost_inr=energy_cost + demand_charge,
+        total_billed_cost_inr=billed,
+        total_electricity_cost_inr=billed,
+        battery_charged_kwh=charged,
+        battery_discharged_kwh=discharged,
+        battery_wear_cost_inr=wear_cost,
+        battery_equivalent_full_cycles=cycles,
+        battery_initial_soc_kwh=battery.initial_soc_kwh,
+        battery_final_soc_kwh=float(schedule.battery_soc_kwh[-1]),
+        total_operating_cost_inr=billed + wear_cost,
         carbon_emissions_kg=emissions,
         carbon_penalty_inr=carbon_penalty,
-        objective_value_inr=weights.energy_cost_weight * energy_cost + demand_charge + carbon_penalty,
-        peak_grid_demand_kw=peak,
-        battery_charged_kwh=float(np.sum(schedule.battery_charge_kw) * dt),
-        battery_discharged_kwh=float(np.sum(schedule.battery_discharge_kw) * dt),
-        battery_initial_soc_kwh=scenario.battery.initial_soc_kwh,
-        battery_final_soc_kwh=float(schedule.battery_soc_kwh[-1]),
+        objective_value_inr=objective,
         ev_energy_delivered_kwh=float(np.sum(schedule.ev_charge_kw) * dt),
     )
 
@@ -83,35 +115,40 @@ def compare(baseline: float, optimized: float, lower_is_better: bool) -> MetricC
     )
 
 
+def _optional_compare(
+    baseline: float | None, optimized: float | None, lower_is_better: bool
+) -> MetricComparison | None:
+    if baseline is None or optimized is None:
+        return None
+    return compare(baseline, optimized, lower_is_better)
+
+
 def compare_metrics(baseline: ScheduleMetrics, optimized: ScheduleMetrics) -> ImprovementMetrics:
-    ratio = None
-    if (
-        baseline.renewable_self_consumption_ratio is not None
-        and optimized.renewable_self_consumption_ratio is not None
-    ):
-        ratio = compare(
+    def lower(name: str) -> MetricComparison:
+        return compare(getattr(baseline, name), getattr(optimized, name), lower_is_better=True)
+
+    return ImprovementMetrics(
+        grid_import_kwh=lower("total_grid_import_kwh"),
+        solar_utilized_kwh=compare(baseline.solar_utilized_kwh, optimized.solar_utilized_kwh, False),
+        renewable_self_consumption_ratio=_optional_compare(
             baseline.renewable_self_consumption_ratio,
             optimized.renewable_self_consumption_ratio,
             lower_is_better=False,
-        )
-    return ImprovementMetrics(
-        grid_import_kwh=compare(
-            baseline.total_grid_import_kwh, optimized.total_grid_import_kwh, True
         ),
-        solar_utilized_kwh=compare(baseline.solar_utilized_kwh, optimized.solar_utilized_kwh, False),
-        renewable_self_consumption_ratio=ratio,
-        energy_cost_inr=compare(baseline.energy_cost_inr, optimized.energy_cost_inr, True),
-        demand_charge_inr=compare(baseline.demand_charge_inr, optimized.demand_charge_inr, True),
-        total_electricity_cost_inr=compare(
-            baseline.total_electricity_cost_inr, optimized.total_electricity_cost_inr, True
+        solar_share_of_consumption=_optional_compare(
+            baseline.solar_share_of_consumption,
+            optimized.solar_share_of_consumption,
+            lower_is_better=False,
         ),
-        carbon_emissions_kg=compare(
-            baseline.carbon_emissions_kg, optimized.carbon_emissions_kg, True
-        ),
-        peak_grid_demand_kw=compare(
-            baseline.peak_grid_demand_kw, optimized.peak_grid_demand_kw, True
-        ),
-        objective_value_inr=compare(baseline.objective_value_inr, optimized.objective_value_inr, True),
+        energy_cost_inr=lower("energy_cost_inr"),
+        demand_charge_inr=lower("demand_charge_inr"),
+        total_billed_cost_inr=lower("total_billed_cost_inr"),
+        total_electricity_cost_inr=lower("total_electricity_cost_inr"),
+        battery_wear_cost_inr=lower("battery_wear_cost_inr"),
+        total_operating_cost_inr=lower("total_operating_cost_inr"),
+        carbon_emissions_kg=lower("carbon_emissions_kg"),
+        peak_grid_demand_kw=lower("peak_grid_demand_kw"),
+        objective_value_inr=lower("objective_value_inr"),
     )
 
 
@@ -120,6 +157,8 @@ def worsened_metric_warnings(improvement: ImprovementMetrics) -> list[str]:
     warnings = []
     for name, comparison in improvement:
         if comparison is None or comparison.verdict != "worsened":
+            continue
+        if name == "total_electricity_cost_inr":  # alias of total_billed_cost_inr
             continue
         pct = comparison.improvement_percent
         pct_text = f"{abs(pct):.2f}% worse" if pct is not None else "worse"

@@ -35,8 +35,13 @@ class HourlySchedule(BaseModel):
 
 
 class ScheduleMetrics(BaseModel):
-    """Totals computed from an HourlySchedule (never taken from the solver)."""
+    """Totals computed from an HourlySchedule (never taken from the solver).
 
+    Billing metrics use only the scenario's tariff and billing settings; objective
+    weights never affect them. See backend/docs/OPTIMIZATION.md for every definition.
+    """
+
+    # --- energy -------------------------------------------------------------------------
     total_grid_import_kwh: float
     total_solar_generation_kwh: float
     solar_utilized_kwh: float
@@ -44,19 +49,49 @@ class ScheduleMetrics(BaseModel):
     renewable_self_consumption_ratio: float | None = Field(
         description="solar_utilized / solar_generation, 0-1. Null when there is no solar generation."
     )
-    energy_cost_inr: float = Field(description="Sum of tariff x grid import (before weights).")
-    demand_charge_inr: float = Field(description="Peak demand charge x peak grid import.")
-    total_electricity_cost_inr: float = Field(description="energy_cost + demand_charge.")
-    carbon_emissions_kg: float
-    carbon_penalty_inr: float = Field(description="Carbon price x emissions.")
-    objective_value_inr: float = Field(
-        description="Weighted objective: energy_cost_weight*energy_cost + demand_charge + carbon_penalty."
+    solar_share_of_consumption: float | None = Field(
+        description=(
+            "solar_utilized / (grid_import + solar_utilized), 0-1: the share of all electricity "
+            "the campus took in that came from its own solar. Null if the campus took in nothing."
+        )
     )
     peak_grid_demand_kw: float
+
+    # --- bill (scenario tariff + billing settings only) ----------------------------------
+    energy_cost_inr: float = Field(description="Energy charge: sum of tariff x grid import.")
+    demand_charge_inr: float = Field(
+        description="Demand charge: billing.demand_charge_inr_per_kw x peak grid import."
+    )
+    total_billed_cost_inr: float = Field(description="energy_cost + demand_charge.")
+    total_electricity_cost_inr: float = Field(
+        description="Same value as total_billed_cost_inr (kept for API compatibility)."
+    )
+
+    # --- battery ------------------------------------------------------------------------
     battery_charged_kwh: float
     battery_discharged_kwh: float
+    battery_wear_cost_inr: float = Field(
+        description="wear_cost_inr_per_kwh / 2 x (charged + discharged kWh). Not part of the bill."
+    )
+    battery_equivalent_full_cycles: float = Field(
+        description="(charged + discharged kWh) / (2 x nameplate capacity kWh)."
+    )
     battery_initial_soc_kwh: float
     battery_final_soc_kwh: float
+    total_operating_cost_inr: float = Field(description="total_billed_cost + battery_wear_cost.")
+
+    # --- carbon and objective -----------------------------------------------------------
+    carbon_emissions_kg: float
+    carbon_penalty_inr: float = Field(
+        description="carbon_price_inr_per_kg x emissions. Objective-only; never billed."
+    )
+    objective_value_inr: float = Field(
+        description=(
+            "energy_cost_weight x energy_cost + demand_charge_weight x demand_charge "
+            "+ carbon_penalty + battery_wear_cost."
+        )
+    )
+
     ev_energy_delivered_kwh: float
 
 
@@ -81,9 +116,13 @@ class ImprovementMetrics(BaseModel):
     grid_import_kwh: MetricComparison
     solar_utilized_kwh: MetricComparison
     renewable_self_consumption_ratio: MetricComparison | None
+    solar_share_of_consumption: MetricComparison | None
     energy_cost_inr: MetricComparison
     demand_charge_inr: MetricComparison
+    total_billed_cost_inr: MetricComparison
     total_electricity_cost_inr: MetricComparison
+    battery_wear_cost_inr: MetricComparison
+    total_operating_cost_inr: MetricComparison
     carbon_emissions_kg: MetricComparison
     peak_grid_demand_kw: MetricComparison
     objective_value_inr: MetricComparison
@@ -101,6 +140,12 @@ SolverStatus = Literal[
 
 class SolverInfo(BaseModel):
     status: SolverStatus
+    proven_optimal: bool = Field(
+        description=(
+            "True only when HiGHS reports optimality (status 'optimal'). A schedule returned "
+            "after a time limit is feasible and validated, but NOT proven optimal."
+        )
+    )
     message: str = Field(description="Raw message from the HiGHS solver.")
     objective_value: float | None = Field(
         description="Objective reported by the solver (includes a tiny curtailment tie-breaker)."
@@ -115,6 +160,19 @@ class SolverInfo(BaseModel):
     )
 
 
+AssumptionKind = Literal["billing_assumption", "cost_assumption", "objective_only", "scenario_data"]
+
+
+class Assumption(BaseModel):
+    """A modelling input that is NOT a verified fact. Shown so the frontend can label it."""
+
+    name: str
+    value: float | None
+    unit: str
+    kind: AssumptionKind
+    description: str
+
+
 class OptimizationRunResponse(BaseModel):
     scenario_name: str
     weights: OptimizationWeights
@@ -123,8 +181,16 @@ class OptimizationRunResponse(BaseModel):
     baseline_metrics: ScheduleMetrics
     optimized_metrics: ScheduleMetrics
     improvement: ImprovementMetrics
+    baseline_feasible: bool = Field(
+        description=(
+            "False if the rule-based baseline breaks a physical or grid constraint; then the "
+            "improvement figures compare against an infeasible reference."
+        )
+    )
+    baseline_violations: list[str]
     solver: SolverInfo
     execution_time_ms: float = Field(
         description="Total optimization time: model build + solve + post-processing."
     )
+    assumptions: list[Assumption]
     warnings: list[str]

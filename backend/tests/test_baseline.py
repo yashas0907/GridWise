@@ -24,10 +24,14 @@ def test_baseline_metrics_match_hand_calculation():
     assert m.carbon_emissions_kg == pytest.approx(1_200.0)  # 2400 kWh x 0.5 kg
     assert m.peak_grid_demand_kw == pytest.approx(100.0)
     assert m.demand_charge_inr == pytest.approx(1_500.0)  # 100 kW x 15 INR/kW
-    assert m.total_electricity_cost_inr == pytest.approx(25_500.0)
+    assert m.total_billed_cost_inr == pytest.approx(25_500.0)  # 24000 + 1500
+    assert m.total_electricity_cost_inr == m.total_billed_cost_inr  # compatibility alias
     assert m.carbon_penalty_inr == pytest.approx(2_400.0)  # 1200 kg x 2 INR/kg
-    assert m.objective_value_inr == pytest.approx(27_900.0)  # 24000 + 1500 + 2400
+    assert m.objective_value_inr == pytest.approx(27_900.0)  # 24000 + 1500 + 2400 + 0 wear
     assert m.battery_charged_kwh == 0.0 and m.battery_discharged_kwh == 0.0
+    assert m.battery_wear_cost_inr == 0.0 and m.battery_equivalent_full_cycles == 0.0
+    assert m.total_operating_cost_inr == pytest.approx(25_500.0)
+    assert m.solar_share_of_consumption == 0.0  # no solar at all
     assert m.ev_energy_delivered_kwh == 0.0
 
 

@@ -61,6 +61,14 @@ class BatterySpec(StrictModel):
 
         stored energy  += charge_efficiency * charged energy
         stored energy  -= discharged energy / discharge_efficiency
+
+    Wear (degradation) cost convention: ``wear_cost_inr_per_kwh`` is the cost of cycling
+    one kWh through the battery. Half of it is charged on every kWh drawn from the bus
+    while charging and half on every kWh delivered to the bus while discharging:
+
+        wear_cost = wear_cost_inr_per_kwh / 2 * (charged kWh + discharged kWh)
+
+    Each kWh of charging and each kWh of discharging is counted exactly once.
     """
 
     capacity_kwh: float = Field(
@@ -95,6 +103,14 @@ class BatterySpec(StrictModel):
         description=(
             "If true, the battery must finish the day at least as charged as it started, "
             "so a schedule cannot look cheaper just by emptying the battery."
+        ),
+    )
+    wear_cost_inr_per_kwh: float = Field(
+        3.0, ge=0, le=1000, allow_inf_nan=False,
+        description=(
+            "SIMULATION ASSUMPTION, NOT a verified market price. Battery degradation cost "
+            "in INR per kWh cycled: half is applied to each kWh charged and half to each kWh "
+            "discharged (both measured at the campus bus). Set to 0 to ignore wear."
         ),
     )
 
@@ -173,10 +189,34 @@ class GridSpec(StrictModel):
     )
 
 
+class BillingSpec(StrictModel):
+    """How the utility bill is calculated (used for every reported cost metric).
+
+    The bill for the day is:
+
+        energy charge  = sum_h( tariff_inr_per_kwh[h] * grid_import[h] * dt )
+        demand charge  = demand_charge_inr_per_kw * max_h( grid_import[h] )
+        total billed   = energy charge + demand charge
+
+    Optimization weights never change this formula; they only change what the
+    optimizer prioritizes.
+    """
+
+    demand_charge_inr_per_kw: float = Field(
+        15.0, ge=0, le=100_000, allow_inf_nan=False,
+        description=(
+            "SIMULATION ASSUMPTION, not a real utility tariff. Daily-equivalent demand "
+            "charge: INR per kW of the highest hourly grid import in the 24-hour horizon. "
+            "Real Indian tariffs usually bill demand monthly (often per kVA)."
+        ),
+    )
+
+
 class CampusScenario(StrictModel):
     """A complete, self-contained 24-hour campus energy scenario.
 
     Every list has exactly 24 entries; entry ``h`` is the average over hour ``h``.
+    The energy tariff (``tariff_inr_per_kwh``) and ``billing`` together define the bill.
     """
 
     name: str = Field("Default campus day", min_length=1, max_length=100)
@@ -196,3 +236,4 @@ class CampusScenario(StrictModel):
     battery: BatterySpec = Field(default_factory=BatterySpec)
     ev: EVChargingSpec = Field(default_factory=EVChargingSpec)
     grid: GridSpec = Field(default_factory=GridSpec)
+    billing: BillingSpec = Field(default_factory=BillingSpec)

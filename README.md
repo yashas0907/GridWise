@@ -2,7 +2,7 @@
 
 AI-powered energy optimization for campuses and commercial buildings, built for HackGlobal 2026.
 
-**Development status: Phase 3 - optimization engine (backend only).** The backend can simulate a 24-hour campus scenario, compute a rule-based baseline and a mixed-integer linear optimization (SciPy/HiGHS), and compare them. The frontend is still only the connection-status shell; there is no dashboard, forecasting or AI assistant yet. See [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md).
+**Development status: Phase 3.1 - optimization engine with defensible economics (backend only).** The backend can simulate a 24-hour campus scenario, compute a rule-based baseline and a mixed-integer linear optimization (SciPy/HiGHS), and compare them. The bill is calculated from explicit billing settings only, and battery wear is costed for both schedules. The frontend is still only the connection-status shell; there is no dashboard, forecasting or AI assistant yet. See [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md).
 
 ## Description
 
@@ -112,7 +112,17 @@ $body = @{ scenario = $s; weights = @{ carbon_price_inr_per_kg = 5 } } | Convert
 Invoke-RestMethod -Method Post http://localhost:8000/api/optimization/run -ContentType 'application/json' -Body $body
 ```
 
-Invalid input returns HTTP 422 with the offending field in `loc`. A scenario with no feasible schedule returns HTTP 422 with `detail.code = "optimization_infeasible"` and diagnostics.
+Invalid input returns HTTP 422 with the offending field in `loc`. A scenario with no feasible schedule returns HTTP 422 with `detail.code = "optimization_infeasible"` and diagnostics. The solver time limit is capped at 10 seconds.
+
+**Assumptions, not verified prices.** Each one is returned in the response's `assumptions` list so it can be labelled in the UI:
+
+| Setting | Default | Role |
+|---|---|---|
+| `scenario.billing.demand_charge_inr_per_kw` | 15 INR per kW of daily peak | part of the bill (daily-equivalent, not a real tariff) |
+| `scenario.battery.wear_cost_inr_per_kwh` | 3 INR per kWh cycled | battery operating cost for both schedules; not billed |
+| `weights.carbon_price_inr_per_kg` | 2 INR per kg CO2e | steers the optimizer only; never billed |
+
+Objective weights (`weights.energy_cost_weight`, `weights.demand_charge_weight`, `weights.carbon_price_inr_per_kg`) change what the optimizer prioritizes, never the reported bill.
 
 ## Test and build
 

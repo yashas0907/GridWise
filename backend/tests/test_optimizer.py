@@ -12,7 +12,7 @@ from scenario_helpers import IDEAL_BATTERY, IDLE_BATTERY, build_scenario, flat_s
 
 TOL = 1e-6  # numerical tolerance for floating-point comparisons (kW / kWh)
 EXACT = SolverOptions(mip_rel_gap=0.0)
-PRICE_ONLY = OptimizationWeights(carbon_price_inr_per_kg=0.0, peak_demand_charge_inr_per_kw=0.0)
+PRICE_ONLY = OptimizationWeights(carbon_price_inr_per_kg=0.0, demand_charge_weight=0.0)
 
 
 def run(scenario, weights=None):
@@ -225,12 +225,17 @@ def test_ev_charging_moves_to_the_cheapest_hours():
 
 
 def test_optimizer_follows_the_weights():
-    """The same feasible set, different objectives: each specialised optimum beats the default."""
-    default = run_optimization()
-    carbon_only = run(None, OptimizationWeights(
-        energy_cost_weight=0.0, carbon_price_inr_per_kg=100.0, peak_demand_charge_inr_per_kw=0.0))
-    peak_only = run(None, OptimizationWeights(
-        energy_cost_weight=0.0, carbon_price_inr_per_kg=0.0, peak_demand_charge_inr_per_kw=1000.0))
+    """The same feasible set, different objectives: each specialised optimum beats the default.
+
+    Wear is set to zero here: it is an unweighted cost, so leaving it on would add a second
+    objective term and break the exact "specialised optimum is no worse" argument.
+    """
+    scenario = build_scenario(battery={"wear_cost_inr_per_kwh": 0.0})
+    default = run(scenario)
+    carbon_only = run(scenario, OptimizationWeights(
+        energy_cost_weight=0.0, carbon_price_inr_per_kg=100.0, demand_charge_weight=0.0))
+    peak_only = run(scenario, OptimizationWeights(
+        energy_cost_weight=0.0, carbon_price_inr_per_kg=0.0, demand_charge_weight=100.0))
 
     assert carbon_only.optimized_metrics.carbon_emissions_kg <= (
         default.optimized_metrics.carbon_emissions_kg + 1e-6)

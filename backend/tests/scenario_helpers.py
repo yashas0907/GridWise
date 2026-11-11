@@ -22,7 +22,8 @@ def build_scenario(**changes: Any) -> CampusScenario:
     return CampusScenario.model_validate(_deep_update(data, changes))
 
 
-# A battery that is exactly 100 kWh, lossless, fully usable, starting half full.
+# A battery that is exactly 100 kWh, lossless, wear-free, fully usable, starting half full.
+# Wear is zero so the hand-derived optima below stay simple; wear has its own tests.
 IDEAL_BATTERY = {
     "capacity_kwh": 100.0,
     "min_soc_fraction": 0.0,
@@ -32,6 +33,7 @@ IDEAL_BATTERY = {
     "max_discharge_kw": 100.0,
     "charge_efficiency": 1.0,
     "discharge_efficiency": 1.0,
+    "wear_cost_inr_per_kwh": 0.0,
 }
 IDLE_BATTERY = {**IDEAL_BATTERY, "max_charge_kw": 0.0, "max_discharge_kw": 0.0}
 NO_EV = {"required_energy_kwh": 0.0}

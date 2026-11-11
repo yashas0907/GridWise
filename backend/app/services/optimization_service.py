@@ -4,8 +4,8 @@ import logging
 
 import numpy as np
 
-from app.models.optimization import OptimizationRunRequest
-from app.models.results import OptimizationRunResponse, SolverInfo
+from app.models.optimization import OptimizationRunRequest, OptimizationWeights
+from app.models.results import Assumption, OptimizationRunResponse, SolverInfo
 from app.models.scenario import TIME_STEP_HOURS, CampusScenario
 from app.services.baseline import simulate_baseline
 from app.services.errors import (
@@ -57,9 +57,59 @@ def diagnose_infeasibility(scenario: CampusScenario) -> list[str]:
     return hints
 
 
+def build_assumptions(
+    scenario: CampusScenario, weights: OptimizationWeights, default_scenario: bool
+) -> list[Assumption]:
+    """Every modelling input that is an assumption rather than a verified fact."""
+    return [
+        Assumption(
+            name="demand_charge_inr_per_kw",
+            value=scenario.billing.demand_charge_inr_per_kw,
+            unit="INR per kW of the day's peak grid import (daily-equivalent)",
+            kind="billing_assumption",
+            description=(
+                "Simulation assumption, not a real utility tariff. Real Indian tariffs usually "
+                "bill demand monthly, often per kVA. Included in the bill of both schedules."
+            ),
+        ),
+        Assumption(
+            name="battery_wear_cost_inr_per_kwh",
+            value=scenario.battery.wear_cost_inr_per_kwh,
+            unit="INR per kWh cycled (half per kWh charged, half per kWh discharged)",
+            kind="cost_assumption",
+            description=(
+                "Simulation assumption, NOT a verified market price. Applied to both schedules "
+                "and to the optimizer objective; reported in total_operating_cost, not in the bill."
+            ),
+        ),
+        Assumption(
+            name="carbon_price_inr_per_kg",
+            value=weights.carbon_price_inr_per_kg,
+            unit="INR per kg CO2e",
+            kind="objective_only",
+            description="Steers the optimizer toward lower-carbon hours. Never billed.",
+        ),
+        Assumption(
+            name="scenario_data",
+            value=None,
+            unit="-",
+            kind="scenario_data",
+            description=(
+                "Default synthetic, deterministic scenario: the solar, demand, tariff and carbon "
+                "profiles are illustrative, not measurements."
+                if default_scenario
+                else "User-provided scenario; its data are not verified by GridWise."
+            )
+            + " Carbon uses hourly average grid intensity; marginal emission factors are not "
+            "modelled.",
+        ),
+    ]
+
+
 def _solver_info(outcome: OptimizerOutcome, floor_kwh: float) -> SolverInfo:
     return SolverInfo(
         status=outcome.status,
+        proven_optimal=outcome.status == "optimal" and outcome.schedule is not None,
         message=outcome.message,
         objective_value=outcome.objective_value,
         mip_gap=outcome.mip_gap,
@@ -80,25 +130,36 @@ def run_optimization(request: OptimizationRunRequest | None = None) -> Optimizat
         ScheduleValidationError: the optimizer's schedule failed independent validation.
     """
     request = request or OptimizationRunRequest()
+    default_scenario = request.scenario is None
     scenario = request.scenario or build_default_scenario()
     weights = request.weights
     battery = scenario.battery
     warnings: list[str] = []
+    base_floor = (
+        battery.initial_soc_kwh if battery.end_of_day_soc_at_least_initial else battery.min_soc_kwh
+    )
 
-    # 1. Baseline (fixed rules) and its metrics.
+    # 1. Baseline (fixed rules), checked against the same rules as the optimizer.
     baseline_schedule = simulate_baseline(scenario, request.baseline_policy)
-    for problem in validate_schedule(scenario, baseline_schedule):
+    baseline_violations = validate_schedule(
+        scenario, baseline_schedule, terminal_soc_floor_kwh=base_floor
+    )
+    for problem in baseline_violations:
         warnings.append(f"Baseline schedule: {problem}.")
+    if baseline_violations:
+        warnings.append(
+            "The baseline breaks at least one constraint, so the improvement figures compare "
+            "against an infeasible reference and should not be presented as savings."
+        )
     baseline_metrics = compute_metrics(scenario, baseline_schedule, weights)
 
     # 2. Terminal state-of-charge requirement. The optimizer must finish the day at
     #    least as charged as the baseline did (and as it started, when required), so it
     #    cannot "win" by emptying the battery.
     if battery.end_of_day_soc_at_least_initial:
-        base_floor = battery.initial_soc_kwh
         floor = max(base_floor, baseline_metrics.battery_final_soc_kwh)
     else:
-        base_floor = floor = battery.min_soc_kwh
+        floor = base_floor
 
     # 3. Solve the MILP.
     outcome = optimize_schedule(scenario, weights, request.solver, floor)
@@ -123,8 +184,8 @@ def run_optimization(request: OptimizationRunRequest | None = None) -> Optimizat
     if outcome.status == "time_limit_feasible":
         gap = f"{outcome.mip_gap:.3g}" if outcome.mip_gap is not None else "unknown"
         warnings.append(
-            "The solver hit its time limit: the schedule is feasible but may not be optimal "
-            f"(relative gap {gap})."
+            "The solver hit its time limit: the schedule is feasible and validated but NOT "
+            f"proven optimal (relative gap {gap})."
         )
 
     # 4. Independent validation of the optimized schedule. A failure is a bug: never hide it.
@@ -146,7 +207,10 @@ def run_optimization(request: OptimizationRunRequest | None = None) -> Optimizat
         baseline_metrics=baseline_metrics,
         optimized_metrics=optimized_metrics,
         improvement=improvement,
+        baseline_feasible=not baseline_violations,
+        baseline_violations=baseline_violations,
         solver=_solver_info(outcome, floor),
         execution_time_ms=total_seconds * 1000.0,
+        assumptions=build_assumptions(scenario, weights, default_scenario),
         warnings=warnings,
     )
