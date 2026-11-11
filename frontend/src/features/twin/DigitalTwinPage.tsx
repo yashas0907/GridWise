@@ -1,6 +1,6 @@
 import { Activity } from 'lucide-react'
-import { useId, useState } from 'react'
-import { Link } from 'react-router'
+import { useId } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { presetRunRequest, usePresets, useRun } from '../../api/queries'
 import type { OptimizationRunResponse, PresetId } from '../../api/types'
 import { NAV_ITEMS } from '../../app/navigation'
@@ -15,15 +15,15 @@ import {
   useMediaQuery,
   useReducedMotion,
 } from '../../design'
-import { ENERGY_COLORS } from '../../domain/energy'
-import { formatPower } from '../../domain/format'
-import { presetFacts, type ScheduleView } from '../../domain/resilience'
+import type { ScheduleView } from '../../domain/resilience'
 import { dayMarkers, maxFlowKw, twinHour, type TwinNodeId } from '../../domain/twin'
-import { useScenarioParams } from '../shared/useScenarioParams'
-import { NODE_TITLES } from './cards'
+import { PresetSelect } from '../shared/PresetSelect'
+import { SCHEDULE_VIEWS, useScenarioParams } from '../shared/useScenarioParams'
+import { isTwinNode, NODE_TITLES } from './cards'
 import { NARROW, WIDE, WIDE_LAYOUT_QUERY } from './layout'
 import { NodeDetails } from './NodeDetails'
 import { TwinDataTable } from './TwinDataTable'
+import { TwinLegend } from './TwinLegend'
 import { TwinMap } from './TwinMap'
 import { TwinStatusStrip } from './TwinStatusStrip'
 import { TwinTimeline } from './TwinTimeline'
@@ -31,60 +31,6 @@ import { usePlayback } from './usePlayback'
 
 /** Opens on the evening outage: solar, battery charging and an outage response in one day. */
 const DEFAULT_PRESET: PresetId = 'evening_grid_failure'
-
-const VIEWS = [
-  { value: 'optimized', label: 'Optimized' },
-  { value: 'baseline', label: 'Baseline' },
-] as const satisfies ReadonlyArray<{ value: ScheduleView; label: string }>
-
-const LEGEND = [
-  { label: 'Grid', color: ENERGY_COLORS.grid },
-  { label: 'Solar', color: ENERGY_COLORS.solar },
-  { label: 'Battery', color: ENERGY_COLORS.battery },
-  { label: 'EV charging', color: ENERGY_COLORS.ev },
-  { label: 'Critical load', color: ENERGY_COLORS.critical },
-  { label: 'Flexible load', color: ENERGY_COLORS.flexible },
-  { label: 'Critical unserved', color: ENERGY_COLORS.unservedCritical, bar: true },
-  { label: 'Flexible unserved', color: ENERGY_COLORS.unservedFlexible, bar: true },
-]
-
-function MapLegend({ maxKw }: { maxKw: number }) {
-  return (
-    <div className="space-y-2 px-5 pb-1 pt-3">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
-        {LEGEND.map((item) => (
-          <li key={item.label} className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className={item.bar ? 'h-1.5 w-3.5 rounded-[2px]' : 'h-[3px] w-4 rounded-full'}
-              style={{ backgroundColor: item.color }}
-            />
-            {item.label}
-          </li>
-        ))}
-        <li className="inline-flex items-center gap-1.5">
-          <svg aria-hidden width="18" height="6">
-            <line x1="1" y1="3" x2="17" y2="3" stroke="rgba(148,163,184,0.5)" strokeWidth="1.5" strokeDasharray="3 4" />
-          </svg>
-          No flow
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <svg aria-hidden width="18" height="8">
-            <line x1="1" y1="4" x2="6" y2="4" stroke="#f87171" strokeWidth="2" />
-            <path d="M8,1 L12,7 M12,1 L8,7" stroke="#f87171" strokeWidth="1.6" />
-            <line x1="14" y1="4" x2="18" y2="4" stroke="#f87171" strokeWidth="2" />
-          </svg>
-          Grid disconnected
-        </li>
-      </ul>
-      <p className="text-[11px] text-fg-subtle">
-        Line width is proportional to power; the widest line in this run is {formatPower(maxKw, 0)}. Arrows and moving dashes point the
-        way energy flows. Bars on each card show served against unserved load, stored energy against its limits, and EV energy
-        delivered so far.
-      </p>
-    </div>
-  )
-}
 
 function Twin({
   run,
@@ -99,7 +45,19 @@ function Twin({
 }) {
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY)
   const reducedMotion = useReducedMotion()
-  const [node, setNode] = useState<TwinNodeId>('battery')
+  const [params, setParams] = useSearchParams()
+  // ?node= lets another workspace open the twin on the part of the campus that was clicked.
+  const requested = params.get('node')
+  const node: TwinNodeId = isTwinNode(requested) ? requested : 'battery'
+  const setNode = (id: TwinNodeId) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        next.set('node', id)
+        return next
+      },
+      { replace: true },
+    )
   const playback = usePlayback(hour, setHour)
   const data = twinHour(run, view, hour)
   const maxKw = maxFlowKw(run)
@@ -125,7 +83,9 @@ function Twin({
               <StatusPill tone="critical">Grid outage this hour</StatusPill>
             )}
           </header>
-          <MapLegend maxKw={maxKw} />
+          <div className="px-5 pb-1 pt-3">
+            <TwinLegend maxKw={maxKw} />
+          </div>
           <div className="mx-auto max-w-[1120px] px-2 pb-2 pt-1 sm:px-4">
             <TwinMap
               data={data}
@@ -195,10 +155,7 @@ export function DigitalTwinPage() {
   const presets = usePresets()
   const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
   const run = useRun(presetId ? presetRunRequest(presetId) : null)
-  const summary = presets.data?.find((preset) => preset.id === presetId)
   const nav = NAV_ITEMS.find((item) => item.path === '/twin')
-  const selectId = useId()
-  const facts = summary ? presetFacts(summary) : null
 
   return (
     <>
@@ -220,32 +177,9 @@ export function DigitalTwinPage() {
         ) : (
           <Panel>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-              <div className="min-w-0 flex-1">
-                <label htmlFor={selectId} className="block text-xs font-medium text-fg-muted">
-                  Scenario
-                </label>
-                <select
-                  id={selectId}
-                  value={presetId}
-                  onChange={(event) => selectPreset(event.target.value as PresetId)}
-                  className="mt-1.5 w-full max-w-md rounded-control border border-line bg-ink-950 px-3 py-2 text-sm text-fg"
-                >
-                  {presets.data.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.name}
-                    </option>
-                  ))}
-                </select>
-                {facts && (
-                  <p className="mt-2 text-xs text-fg-subtle">
-                    <span className={summary && summary.outage_hours.length > 0 ? 'text-danger' : undefined}>{facts.outage}</span>
-                    {' · '}
-                    <span className={facts.solar === 'Solar as forecast' ? undefined : 'text-warning'}>{facts.solar}</span>
-                  </p>
-                )}
-              </div>
+              <PresetSelect presets={presets.data} value={presetId} onChange={selectPreset} className="min-w-0 flex-1" />
               <div className="flex flex-wrap items-center gap-3">
-                <SegmentedControl label="Schedule shown" options={VIEWS} value={view} onChange={setView} size="md" />
+                <SegmentedControl label="Schedule shown" options={SCHEDULE_VIEWS} value={view} onChange={setView} size="md" />
                 <Link
                   to={`/resilience${search}`}
                   className="inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg"

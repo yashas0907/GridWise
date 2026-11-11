@@ -16,6 +16,8 @@ export interface NavItem {
   icon: LucideIcon
   /** One line shown in the page header and the mobile menu. */
   summary: string
+  /** The workspace exists only as a placeholder describing what is planned. */
+  planned?: boolean
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -24,7 +26,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortLabel: 'Overview',
     path: '/',
     icon: LayoutDashboard,
-    summary: 'The campus at a glance: today’s inputs, the latest run, and what needs attention.',
+    summary: 'The campus at a glance: the optimized day against the baseline, its trade-offs, and what needs attention.',
   },
   {
     label: 'Digital Twin',
@@ -39,6 +41,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/studio',
     icon: SlidersHorizontal,
     summary: 'Change the scenario and the optimizer’s priorities, then compare the schedules.',
+    planned: true,
   },
   {
     label: 'Resilience Center',
@@ -53,6 +56,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     path: '/analytics',
     icon: ChartColumn,
     summary: 'Baseline against optimized, metric by metric and across scenarios.',
+    planned: true,
   },
 ]
 

@@ -1,0 +1,88 @@
+import { ArrowUpRight } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import type { OptimizationRunResponse } from '../../api/types'
+import { StatusPill, useMediaQuery, useReducedMotion } from '../../design'
+import { formatHourRange } from '../../domain/format'
+import type { ScheduleView } from '../../domain/resilience'
+import { dayMarkers, maxFlowKw, twinHour } from '../../domain/twin'
+import { NARROW, WIDE, WIDE_LAYOUT_QUERY } from '../twin/layout'
+import { TwinLegend } from '../twin/TwinLegend'
+import { TwinMap } from '../twin/TwinMap'
+import { TwinTimeline } from '../twin/TwinTimeline'
+import { usePlayback } from '../twin/usePlayback'
+
+interface TwinHeroProps {
+  run: OptimizationRunResponse
+  view: ScheduleView
+  hour: number
+  setHour: (hour: number) => void
+  /** The shared ?preset&view&hour query string, so the full twin opens on the same moment. */
+  search: string
+}
+
+/**
+ * The Digital Twin as the centrepiece of the Command Center: the same map, timeline and
+ * playback as /twin, for the selected preset, schedule and hour. Selecting a node opens the full
+ * twin on that node.
+ */
+export function TwinHero({ run, view, hour, setHour, search }: TwinHeroProps) {
+  const wide = useMediaQuery(WIDE_LAYOUT_QUERY)
+  const reducedMotion = useReducedMotion()
+  const navigate = useNavigate()
+  const playback = usePlayback(hour, setHour)
+  const data = twinHour(run, view, hour)
+  const maxKw = maxFlowKw(run)
+
+  return (
+    <section
+      aria-label="Digital Twin preview"
+      className="min-w-0 rounded-hero border border-line bg-surface-800/60 shadow-[inset_0_1px_0_rgb(255_255_255/0.03)]"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold text-fg">Campus energy flows</h2>
+          <p className="mt-1 max-w-prose text-sm text-fg-muted">
+            {formatHourRange(hour)} of the {view} schedule, as simulated by the optimizer. Not live telemetry. Select any part of the campus
+            to open it in the Digital Twin.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {!data.gridAvailable && <StatusPill tone="critical">Grid outage this hour</StatusPill>}
+          <Link
+            to={`/twin${search}`}
+            className="inline-flex items-center gap-1.5 rounded-control border border-cyan/50 px-2.5 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-cyan/10"
+          >
+            Open in Digital Twin
+            <ArrowUpRight aria-hidden size={14} />
+          </Link>
+        </div>
+      </header>
+      <div className="px-5 pt-3">
+        <TwinLegend maxKw={maxKw} detail={false} />
+      </div>
+      <div className="mx-auto max-w-[1040px] px-2 pt-1 sm:px-4">
+        <TwinMap
+          data={data}
+          layout={wide ? WIDE : NARROW}
+          maxKw={maxKw}
+          animate={!reducedMotion}
+          selected={null}
+          onSelect={(id) => navigate(`/twin${search}${search ? '&' : '?'}node=${id}`)}
+        />
+      </div>
+      <div className="border-t border-line px-5 py-4">
+        <TwinTimeline
+          hour={hour}
+          onHour={setHour}
+          markers={dayMarkers(run, view)}
+          playing={playback.playing}
+          speed={playback.speed}
+          onPlay={playback.play}
+          onPause={playback.pause}
+          onRestart={playback.restart}
+          onSpeed={playback.setSpeed}
+        />
+      </div>
+    </section>
+  )
+}

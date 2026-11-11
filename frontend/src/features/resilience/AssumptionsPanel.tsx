@@ -1,20 +1,6 @@
-import type { Assumption, OptimizationRunResponse } from '../../api/types'
-import { formatEnergy, formatInr, formatPercent, formatPower } from '../../domain/format'
-
-const KIND_LABEL: Record<Assumption['kind'], string> = {
-  billing_assumption: 'Billing assumption',
-  cost_assumption: 'Cost assumption',
-  objective_only: 'Steers the optimizer only',
-  scenario_data: 'Scenario data',
-  resilience_assumption: 'Resilience assumption',
-}
-
-function valueText(assumption: Assumption): string | null {
-  if (assumption.value === null) return null
-  if (assumption.name.endsWith('_fraction')) return formatPercent(assumption.value * 100, 0)
-  if (assumption.unit.startsWith('INR')) return formatInr(assumption.value, assumption.value < 10 ? 1 : 0)
-  return String(assumption.value)
-}
+import type { OptimizationRunResponse } from '../../api/types'
+import { formatEnergy, formatPercent, formatPower } from '../../domain/format'
+import { ASSUMPTION_KIND_LABEL as KIND_LABEL, assumptionValueText as valueText } from './model'
 
 /** How to read the results: the limits of the simulation, then the backend's own notes. */
 export function AssumptionsPanel({ run }: { run: OptimizationRunResponse }) {

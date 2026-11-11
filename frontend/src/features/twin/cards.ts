@@ -16,6 +16,11 @@ export const NODE_TITLES: Record<TwinNodeId, string> = {
   ev: 'EV charging hub',
 }
 
+/** A URL value that names a twin node. */
+export function isTwinNode(value: string | null): value is TwinNodeId {
+  return value !== null && Object.hasOwn(NODE_TITLES, value)
+}
+
 export type CardTone = 'default' | 'muted' | 'danger' | 'warning'
 
 export interface CardLine {

@@ -113,3 +113,12 @@ export function formatHourSpans(hours: readonly number[]): string {
   }
   return spans.join(', ')
 }
+
+/**
+ * A wall-clock time in the browser's time zone, 24-hour: 1731400325000 -> "14:32:05".
+ * Used only for times this browser itself recorded (for example when a result arrived).
+ */
+export function formatClockTime(epochMs: number | null | undefined): string {
+  if (!isNumber(epochMs) || epochMs <= 0) return EMPTY
+  return new Date(epochMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+}

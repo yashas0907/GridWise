@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../app/queryClient'
@@ -179,6 +179,22 @@ describe('node details', () => {
     fireEvent.click(node(/^EV hub:/))
     expect(screen.getByRole('table', { name: 'EV charging hub, 20:00–21:00, both schedules' })).toBeTruthy()
     expect(screen.getByText(/The fleet is plugged in only 08:00–18:00; 120 kWh delivered/)).toBeTruthy()
+  })
+})
+
+describe('opening on a node from another workspace', () => {
+  it('honours ?node= and falls back to the battery for an unknown value', async () => {
+    backend()
+    const first = renderAt('/twin?preset=evening_grid_failure&hour=18&node=critical')
+    await map()
+    expect(screen.getByRole('table', { name: 'Critical buildings, 18:00–19:00, both schedules' })).toBeTruthy()
+    fireEvent.click(node(/^Grid:/))
+    expect(first.state.location.search).toContain('node=grid')
+    cleanup()
+    backend()
+    renderAt('/twin?preset=evening_grid_failure&hour=18&node=reactor')
+    await map()
+    expect(screen.getByRole('table', { name: 'Battery, 18:00–19:00, both schedules' })).toBeTruthy()
   })
 })
 

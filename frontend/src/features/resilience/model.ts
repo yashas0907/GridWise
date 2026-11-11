@@ -2,7 +2,7 @@
  * Pure, testable helpers for the Resilience Center (no components here, so React fast refresh
  * keeps working in the component files).
  */
-import type { MetricComparison, OptimizationRunResponse, Verdict } from '../../api/types'
+import type { Assumption, MetricComparison, OptimizationRunResponse, PriorityStage, Verdict } from '../../api/types'
 import { ENERGY_COLORS } from '../../domain/energy'
 import { formatEnergy, formatInr, formatNumber, formatPercent } from '../../domain/format'
 import { compareValues, type Change } from '../../domain/resilience'
@@ -135,3 +135,50 @@ export function comparisonRows(run: OptimizationRunResponse): ComparisonRow[] {
     },
   ]
 }
+
+/** Plain-language kind of each backend assumption. */
+export const ASSUMPTION_KIND_LABEL: Record<Assumption['kind'], string> = {
+  billing_assumption: 'Billing assumption',
+  cost_assumption: 'Cost assumption',
+  objective_only: 'Steers the optimizer only',
+  scenario_data: 'Scenario data',
+  resilience_assumption: 'Resilience assumption',
+}
+
+/** An assumption's value at display precision, or null when it has none. */
+export function assumptionValueText(assumption: Assumption): string | null {
+  if (assumption.value === null) return null
+  if (assumption.name.endsWith('_fraction')) return formatPercent(assumption.value * 100, 0)
+  if (assumption.unit.startsWith('INR')) return formatInr(assumption.value, assumption.value < 10 ? 1 : 0)
+  return String(assumption.value)
+}
+
+type StageName = PriorityStage['name']
+
+/** The lexicographic priority order, in the order the backend solves it. */
+export const PRIORITY_STAGES: Array<{ name: StageName; title: string; minimizes: string; unit: 'kWh' | 'INR' }> = [
+  {
+    name: 'critical_load',
+    title: 'Protect critical load',
+    minimizes: 'Critical energy left unserved over the day.',
+    unit: 'kWh',
+  },
+  {
+    name: 'non_critical_load',
+    title: 'Then flexible load and EV charging',
+    minimizes: 'Flexible energy left unserved plus the EV shortfall, without giving up any critical load.',
+    unit: 'kWh',
+  },
+  {
+    name: 'end_of_day_battery',
+    title: 'Then the end-of-day battery',
+    minimizes: 'How far the battery ends below its end-of-day requirement, keeping both load results.',
+    unit: 'kWh',
+  },
+  {
+    name: 'economic',
+    title: 'Then cost',
+    minimizes: 'Energy and demand charges, carbon penalty and battery wear, keeping all three results above.',
+    unit: 'INR',
+  },
+]

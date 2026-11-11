@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { testPresets, testRun, testScenario } from '../test/fixtures'
+import { testPresets, testScenario } from '../test/fixtures'
 import { makeResilienceRun } from '../test/resilienceFixture'
 import { createQueryClient } from './queryClient'
 import { routes } from './routes'
@@ -28,8 +28,7 @@ const healthy: Handler = (url, init) => {
   if (url.includes('/api/energy/presets/')) return { status: 200, body: makeResilienceRun().scenario }
   if (url.endsWith('/api/optimization/run')) {
     const body = JSON.parse(String(init?.body ?? '{}')) as { preset?: string }
-    if (body.preset) return { status: 200, body: makeResilienceRun(body.preset === 'normal_day' ? 'normal' : 'outage') }
-    return { status: 200, body: testRun }
+    return { status: 200, body: makeResilienceRun(body.preset === 'normal_day' ? 'normal' : 'outage') }
   }
   return { status: 404, body: { detail: 'Not Found' } }
 }
@@ -107,24 +106,16 @@ describe('backend connection indicator', () => {
   })
 })
 
-describe('Command Center', () => {
-  it('does not run or show results until asked, then shows only what the backend returned', async () => {
+describe('Command Center (Phase 4.3: runs the selected preset on first load)', () => {
+  it('runs preset A once on first load and shows only what the backend returned', async () => {
     const fetchMock = stubBackend(healthy)
     renderAt('/')
     await screen.findByRole('heading', { level: 1, name: 'Command Center' }, PAGE)
-    expect(await screen.findByText('No optimization has run in this session', {}, PAGE)).toBeTruthy()
-    expect(screen.getAllByText('Run the optimizer to see this.')).toHaveLength(4)
-    const runCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run'))
-    expect(runCalls()).toHaveLength(0)
-
-    fireEvent.click(screen.getAllByRole('button', { name: 'Run optimization' })[0])
-    expect(await screen.findByText('₹900')).toBeTruthy()
-    expect(runCalls()).toHaveLength(1)
-    expect(screen.getByText('400.0')).toBeTruthy() // 400.04999 shown at display precision
-    expect(screen.getByText('Proven optimal')).toBeTruthy()
-    expect(screen.getByText('Passed 3 checks')).toBeTruthy()
-    expect(screen.getByLabelText('−10.0%, better than baseline')).toBeTruthy()
-    expect(screen.getByLabelText('+3.3%, worse than baseline')).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Energy performance indicators' }, PAGE)).toBeTruthy()
+    const runs = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run'))
+    expect(runs.map(([, init]) => init?.body)).toEqual(['{"preset":"normal_day"}'])
+    expect(screen.getByText('₹28,000')).toBeTruthy()
+    expect(screen.getAllByText('Proven optimal').length).toBeGreaterThan(0)
   })
 
   it('shows the infeasibility explanation from the backend instead of results', async () => {
@@ -134,18 +125,9 @@ describe('Command Center', () => {
         : healthy(url, init),
     )
     renderAt('/')
-    await screen.findByText('No optimization has run in this session', {}, PAGE)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Run optimization' })[0])
-    expect(await screen.findByText('No feasible schedule')).toBeTruthy()
+    expect(await screen.findByText('No feasible schedule', {}, PAGE)).toBeTruthy()
     expect(screen.getByText('Hour 18: grid outage.')).toBeTruthy()
     expect(screen.queryByText('Proven optimal')).toBeNull()
-  })
-
-  it('shows the scenario inputs it received', async () => {
-    stubBackend(healthy)
-    renderAt('/')
-    expect(await screen.findByText('500 kWh, 100 kW', {}, PAGE)).toBeTruthy()
-    expect(screen.getByText('81.0%')).toBeTruthy() // 0.9 x 0.9 round trip
   })
 })
 

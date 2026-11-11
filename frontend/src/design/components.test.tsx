@@ -9,6 +9,7 @@ import {
   AssumptionBadge,
   ChartFrame,
   DeltaBadge,
+  isNegligibleChange,
   ErrorPanel,
   HourScrubber,
   KpiTile,
@@ -35,6 +36,52 @@ describe('DeltaBadge', () => {
       />,
     )
     expect(screen.getByLabelText('+12.5 kWh, worse than baseline')).toBeTruthy()
+  })
+
+  it('shows solver noise as "Same", never as an improvement (preset E peak: 470.0 kW, −0.000001 kW)', () => {
+    render(<DeltaBadge comparison={{ baseline: 470, absolute_change: -0.000001, verdict: 'improved' }} />)
+    const badge = screen.getByLabelText('Same as baseline')
+    expect(badge.textContent).toBe('Same')
+    expect(badge.className).not.toContain('text-emerald')
+    expect(badge.dataset.verdict).toBe('unchanged')
+    expect(screen.queryByLabelText(/better than baseline/)).toBeNull()
+  })
+
+  it('treats exactly zero and changes below display precision as "Same", but keeps real small changes', () => {
+    const { rerender } = render(<DeltaBadge comparison={{ baseline: 100, absolute_change: 0, verdict: 'unchanged' }} />)
+    expect(screen.getByText('Same')).toBeTruthy()
+    // 0.04% rounds to 0.0%: not a visible change.
+    rerender(<DeltaBadge comparison={{ baseline: 100, absolute_change: 0.04, verdict: 'worsened' }} />)
+    expect(screen.getByLabelText('Same as baseline')).toBeTruthy()
+    // 0.05% rounds to 0.1%: shown, with the backend's verdict.
+    rerender(<DeltaBadge comparison={{ baseline: 100, absolute_change: 0.05, verdict: 'worsened' }} />)
+    expect(screen.getByLabelText('+0.1%, worse than baseline').className).toContain('text-danger')
+    rerender(<DeltaBadge comparison={{ baseline: 100, absolute_change: -0.06, verdict: 'improved' }} />)
+    expect(screen.getByLabelText('−0.1%, better than baseline').className).toContain('text-emerald')
+  })
+
+  it('keeps percentage points for a value that is already a percentage', () => {
+    const pp = (v: number) => `${v.toFixed(1)} pp`
+    const { rerender } = render(
+      <DeltaBadge display="absolute" formatAbsolute={pp} comparison={{ baseline: 30.1, absolute_change: -1.02, verdict: 'worsened' }} />,
+    )
+    expect(screen.getByLabelText('−1.0 pp, worse than baseline')).toBeTruthy()
+    rerender(<DeltaBadge display="absolute" formatAbsolute={pp} comparison={{ baseline: 30.1, absolute_change: 0.02, verdict: 'improved' }} />)
+    expect(screen.getByLabelText('Same as baseline')).toBeTruthy()
+    // "0.5 pp" is not zero, even though it starts with "0".
+    rerender(<DeltaBadge display="absolute" formatAbsolute={pp} comparison={{ baseline: 30.1, absolute_change: 0.5, verdict: 'improved' }} />)
+    expect(screen.getByLabelText('+0.5 pp, better than baseline')).toBeTruthy()
+  })
+})
+
+describe('isNegligibleChange', () => {
+  it('judges at display precision, in the unit actually shown', () => {
+    expect(isNegligibleChange({ baseline: 470, absolute_change: -0.000001 })).toBe(true)
+    expect(isNegligibleChange({ baseline: 467.79, absolute_change: -114.86 })).toBe(false)
+    expect(isNegligibleChange({ baseline: 0, absolute_change: 0.3 }, 'percent', (v) => `${v.toFixed(1)} kWh`)).toBe(false)
+    expect(isNegligibleChange({ baseline: 0, absolute_change: 0.01 }, 'percent', (v) => `${v.toFixed(1)} kWh`)).toBe(true)
+    expect(isNegligibleChange({ baseline: 5, absolute_change: 0.4 }, 'absolute', (v) => `₹${v.toFixed(0)}`)).toBe(true)
+    expect(isNegligibleChange({ baseline: 5, absolute_change: Number.NaN })).toBe(true)
   })
 })
 

@@ -1,36 +1,8 @@
-import type { OptimizationRunResponse, PriorityStage } from '../../api/types'
+import type { OptimizationRunResponse } from '../../api/types'
 import { cn, SolverStatusPill } from '../../design'
 import { formatDuration, formatEnergy, formatHourSpans, formatInr } from '../../domain/format'
 import { criticalPowerLowerBound } from '../../domain/resilience'
-
-type StageName = PriorityStage['name']
-
-const STAGES: Array<{ name: StageName; title: string; minimizes: string; unit: 'kWh' | 'INR' }> = [
-  {
-    name: 'critical_load',
-    title: 'Protect critical load',
-    minimizes: 'Critical energy left unserved over the day.',
-    unit: 'kWh',
-  },
-  {
-    name: 'non_critical_load',
-    title: 'Then flexible load and EV charging',
-    minimizes: 'Flexible energy left unserved plus the EV shortfall, without giving up any critical load.',
-    unit: 'kWh',
-  },
-  {
-    name: 'end_of_day_battery',
-    title: 'Then the end-of-day battery',
-    minimizes: 'How far the battery ends below its end-of-day requirement, keeping both load results.',
-    unit: 'kWh',
-  },
-  {
-    name: 'economic',
-    title: 'Then cost',
-    minimizes: 'Energy and demand charges, carbon penalty and battery wear, keeping all three results above.',
-    unit: 'INR',
-  },
-]
+import { PRIORITY_STAGES as STAGES } from './model'
 
 /**
  * The lexicographic sequence the backend actually ran. Stage optima are shown only when the

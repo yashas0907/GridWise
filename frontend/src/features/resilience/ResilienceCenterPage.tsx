@@ -26,16 +26,11 @@ import { CriticalShortfallStrip, LoadServiceChart, LoadServiceTable } from './Lo
 import { LOAD_SERIES } from './model'
 import { PresetSelector } from './PresetSelector'
 import { PriorityProof } from './PriorityProof'
-import { useScenarioParams } from '../shared/useScenarioParams'
+import { SCHEDULE_VIEWS, useScenarioParams } from '../shared/useScenarioParams'
 import { ResilienceOverview } from './ResilienceOverview'
 
 /** Opens on the extended outage: the clearest demonstration of critical-load protection. */
 export const DEFAULT_PRESET: PresetId = 'extended_grid_failure'
-
-const VIEWS = [
-  { value: 'optimized', label: 'Optimized' },
-  { value: 'baseline', label: 'Baseline' },
-] as const satisfies ReadonlyArray<{ value: ScheduleView; label: string }>
 
 const OUTAGE_LEGEND: LegendItem = { label: 'Grid outage', color: ENERGY_COLORS.unservedCritical, shape: 'band' }
 
@@ -53,7 +48,7 @@ function Results({
   setHour: (hour: number) => void
 }) {
   const hasOutage = run.scenario.grid.availability.some((available) => !available)
-  const viewToggle = <SegmentedControl label="Schedule shown" options={VIEWS} value={view} onChange={setView} />
+  const viewToggle = <SegmentedControl label="Schedule shown" options={SCHEDULE_VIEWS} value={view} onChange={setView} />
   const battery = run.scenario.battery
   const viewMetrics = run.resilience[view]
 

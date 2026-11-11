@@ -121,6 +121,17 @@ export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): Optimiz
   const optimized = schedule({ 18: 90, 19: 90, 20: 70 }, outage, true)
   const b = outage ? metrics(20, 330, 0, 250, true) : metrics(0, 0, 250, 0, false)
   const o = outage ? metrics(0, 350, 250, 0, true) : metrics(0, 0, 250, 0, false)
+  // Whole-day economics (arbitrary test numbers). Cycles match the schedules: the baseline
+  // discharges 250 kWh, the optimized schedule discharges 250 and recharges 250, on 500 kWh.
+  const economics = outage
+    ? {
+        baseline: { total_billed_cost_inr: 28_000, peak_grid_demand_kw: 300, carbon_emissions_kg: 2_000, solar_share_of_consumption: 0.3, battery_equivalent_full_cycles: 0.25 },
+        optimized: { total_billed_cost_inr: 28_600, peak_grid_demand_kw: 283.3, carbon_emissions_kg: 2_050, solar_share_of_consumption: 0.29, battery_equivalent_full_cycles: 0.5 },
+      }
+    : {
+        baseline: { total_billed_cost_inr: 29_000, peak_grid_demand_kw: 300, carbon_emissions_kg: 2_100, solar_share_of_consumption: 0.3, battery_equivalent_full_cycles: 0 },
+        optimized: { total_billed_cost_inr: 28_000, peak_grid_demand_kw: 299.999999, carbon_emissions_kg: 2_100, solar_share_of_consumption: 0.3, battery_equivalent_full_cycles: 0 },
+      }
   const scenario = {
     ...testScenario,
     name: outage ? 'B - Evening test outage' : 'A - Normal test day',
@@ -133,9 +144,14 @@ export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): Optimiz
     scenario,
     baseline_schedule: baseline,
     optimized_schedule: optimized,
-    baseline_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: 30_000 },
-    optimized_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: outage ? 30_500 : 29_000 },
+    baseline_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: 30_000, ...economics.baseline },
+    optimized_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: outage ? 30_500 : 29_000, ...economics.optimized },
     improvement: {
+      total_billed_cost_inr: cmp(economics.baseline.total_billed_cost_inr, economics.optimized.total_billed_cost_inr),
+      // Normal mode reproduces preset E's solver noise: a 0.000001 kW change the backend calls "improved".
+      peak_grid_demand_kw: cmp(economics.baseline.peak_grid_demand_kw, economics.optimized.peak_grid_demand_kw),
+      carbon_emissions_kg: cmp(economics.baseline.carbon_emissions_kg, economics.optimized.carbon_emissions_kg),
+      solar_share_of_consumption: cmp(economics.baseline.solar_share_of_consumption, economics.optimized.solar_share_of_consumption, false),
       unserved_critical_energy_kwh: cmp(b.unserved_critical_energy_kwh, o.unserved_critical_energy_kwh),
       unserved_flexible_energy_kwh: cmp(b.unserved_flexible_energy_kwh, o.unserved_flexible_energy_kwh),
       ev_unserved_energy_kwh: cmp(0, 0),
@@ -159,6 +175,8 @@ export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): Optimiz
       baseline: b,
       optimized: o,
     },
+    baseline_feasible: true,
+    baseline_violations: [],
     validation: { optimized_schedule_valid: true, baseline_valid: true, baseline_violations: [], tolerance: 1e-5, checks: ['x'] },
     solver: {
       status: 'optimal',
@@ -195,6 +213,12 @@ export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): Optimiz
         description: 'Test foresight text: the optimizer knows the outage in advance.',
       },
     ],
-    warnings: outage ? ['Test warning: flexible demand is curtailed.'] : [],
+    execution_time_ms: 135,
+    warnings: outage
+      ? [
+          'Test warning: flexible demand is curtailed.',
+          "The optimized schedule is 2.14% worse than the baseline on 'total_billed_cost_inr' (baseline 2.8e+04, optimized 2.86e+04). Test trade-off.",
+        ]
+      : [],
   } as unknown as OptimizationRunResponse
 }

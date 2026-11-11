@@ -2,10 +2,16 @@ import { useSearchParams } from 'react-router'
 import type { PresetId, PresetSummary } from '../../api/types'
 import type { ScheduleView } from '../../domain/resilience'
 
+/** The two schedules every workspace can show, in the order of the switch. */
+export const SCHEDULE_VIEWS = [
+  { value: 'optimized', label: 'Optimized' },
+  { value: 'baseline', label: 'Baseline' },
+] as const satisfies ReadonlyArray<{ value: ScheduleView; label: string }>
+
 /**
- * The scenario context both the Resilience Center and the Digital Twin keep in the URL:
- * `?preset=evening_grid_failure&view=baseline&hour=19`. The same address opens the same
- * preset, schedule and hour in either workspace, and anything invalid falls back instead of
+ * The scenario context the Command Center, Digital Twin and Resilience Center keep in the
+ * URL: `?preset=evening_grid_failure&view=baseline&hour=19`. The same address opens the same
+ * preset, schedule and hour in any of them, and anything invalid falls back instead of
  * breaking the page.
  */
 export function useScenarioParams(presets: PresetSummary[] | undefined, defaultPreset: PresetId) {

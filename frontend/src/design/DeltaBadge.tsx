@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react'
 import type { MetricComparison } from '../api/types'
 import { formatSignedPercent } from '../domain/format'
 import { cn } from './cn'
+import { isNegligibleChange } from './delta'
 
 const TONE = {
   improved: 'text-emerald bg-emerald/10',
@@ -30,19 +31,20 @@ interface DeltaBadgeProps {
 /**
  * How a value moved against the baseline. The arrow and sign show the direction of the
  * value itself (a falling peak is "−24.6%"); the colour shows whether that is good,
- * which comes from the backend's verdict, never from the sign.
+ * which comes from the backend's verdict, never from the sign. A change that rounds to zero
+ * at display precision shows as "Same", whatever the verdict.
  */
 export function DeltaBadge({ comparison, formatAbsolute, display = 'percent', className }: DeltaBadgeProps) {
-  const { baseline, absolute_change: change, verdict } = comparison
+  const { baseline, absolute_change: change } = comparison
+  const same = isNegligibleChange(comparison, display, formatAbsolute)
+  const verdict = same ? 'unchanged' : comparison.verdict
   const percent =
     display === 'percent' && Math.abs(baseline) > 1e-12 ? (change / Math.abs(baseline)) * 100 : null
   const absoluteText = formatAbsolute ? formatAbsolute(Math.abs(change)) : null
   const signedAbsolute =
-    absoluteText !== null && !/^0(\.0+)?\b/.test(absoluteText)
-      ? `${change > 0 ? '+' : change < 0 ? '−' : ''}${absoluteText}`
-      : absoluteText
-  const text = percent !== null ? formatSignedPercent(percent) : (signedAbsolute ?? formatSignedPercent(0))
-  const Icon = verdict === 'unchanged' ? Minus : change < 0 ? ArrowDownRight : ArrowUpRight
+    absoluteText !== null ? `${change > 0 ? '+' : change < 0 ? '−' : ''}${absoluteText}` : null
+  const text = same ? 'Same' : percent !== null ? formatSignedPercent(percent) : (signedAbsolute ?? formatSignedPercent(0))
+  const Icon = same ? Minus : change < 0 ? ArrowDownRight : ArrowUpRight
 
   return (
     <span
@@ -51,7 +53,8 @@ export function DeltaBadge({ comparison, formatAbsolute, display = 'percent', cl
         TONE[verdict],
         className,
       )}
-      aria-label={`${text}, ${VERDICT_TEXT[verdict]}`}
+      aria-label={same ? 'Same as baseline' : `${text}, ${VERDICT_TEXT[verdict]}`}
+      data-verdict={verdict}
     >
       <Icon aria-hidden size={13} strokeWidth={2.25} />
       {text}

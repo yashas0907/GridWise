@@ -26,7 +26,8 @@ interface TwinMapProps {
   /** Largest flow in the run (both schedules), so widths compare across hours and views. */
   maxKw: number
   animate: boolean
-  selected: TwinNodeId
+  /** The highlighted node, or null for none. */
+  selected: TwinNodeId | null
   onSelect: (id: TwinNodeId) => void
 }
 
