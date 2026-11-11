@@ -2,7 +2,7 @@
 
 AI-powered energy optimization for campuses and commercial buildings, built for HackGlobal 2026.
 
-**Development status: Foundation scaffolding.** The backend skeleton (health endpoint) and frontend shell (backend status indicator) run locally. There is no optimization, forecasting, AI or dashboard functionality yet.
+**Development status: Phase 3 - optimization engine (backend only).** The backend can simulate a 24-hour campus scenario, compute a rule-based baseline and a mixed-integer linear optimization (SciPy/HiGHS), and compare them. The frontend is still only the connection-status shell; there is no dashboard, forecasting or AI assistant yet. See [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md).
 
 ## Description
 
@@ -90,6 +90,29 @@ npm run dev
 ```
 
 The page shows a "Backend: Connected" badge when `GET /api/health` succeeds, and a clear error message when it does not.
+
+## API
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | liveness check |
+| `GET /api/energy/scenario` | the default deterministic 24-hour campus scenario (kW, kWh, INR, kg CO2e) |
+| `POST /api/optimization/run` | run baseline + optimization; body is optional (`scenario`, `weights`, `solver`, `baseline_policy`) |
+
+Interactive docs: http://localhost:8000/docs. Examples (PowerShell):
+
+```powershell
+# Run the default scenario
+Invoke-RestMethod -Method Post http://localhost:8000/api/optimization/run | ConvertTo-Json -Depth 6
+
+# Fetch the scenario, change it, and run it
+$s = Invoke-RestMethod http://localhost:8000/api/energy/scenario
+$s.grid.max_import_kw = 700
+$body = @{ scenario = $s; weights = @{ carbon_price_inr_per_kg = 5 } } | ConvertTo-Json -Depth 6
+Invoke-RestMethod -Method Post http://localhost:8000/api/optimization/run -ContentType 'application/json' -Body $body
+```
+
+Invalid input returns HTTP 422 with the offending field in `loc`. A scenario with no feasible schedule returns HTTP 422 with `detail.code = "optimization_infeasible"` and diagnostics.
 
 ## Test and build
 

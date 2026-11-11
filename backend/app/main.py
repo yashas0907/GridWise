@@ -2,8 +2,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
+from app.api_errors import register_exception_handlers
 from app.config import get_settings
-from app.routers import health
+from app.routers import energy, health, optimization
 
 
 def create_app() -> FastAPI:
@@ -13,11 +14,14 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
 
+    register_exception_handlers(app)
     app.include_router(health.router)
+    app.include_router(energy.router)
+    app.include_router(optimization.router)
 
     @app.get("/", tags=["root"])
     def root() -> dict:
