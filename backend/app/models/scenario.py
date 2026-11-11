@@ -44,6 +44,10 @@ HourlyPrice = Annotated[
 HourlyIntensity = Annotated[
     list[NonNegIntensity], Field(min_length=HORIZON_HOURS, max_length=HORIZON_HOURS)
 ]
+Fraction = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+HourlyFraction = Annotated[
+    list[Fraction], Field(min_length=HORIZON_HOURS, max_length=HORIZON_HOURS)
+]
 
 
 class StrictModel(BaseModel):
@@ -180,6 +184,10 @@ class EVChargingSpec(StrictModel):
         return self.deadline_hour - self.available_from_hour
 
 
+def _all_hours_available() -> list[bool]:
+    return [True] * HORIZON_HOURS
+
+
 class GridSpec(StrictModel):
     """Utility connection. Only import is modelled (no export or net metering)."""
 
@@ -187,6 +195,75 @@ class GridSpec(StrictModel):
         800.0, gt=0, le=_MAX_POWER_KW, allow_inf_nan=False,
         description="Maximum power that may be imported from the grid in any hour, in kW.",
     )
+    availability: Annotated[
+        list[bool], Field(min_length=HORIZON_HOURS, max_length=HORIZON_HOURS)
+    ] = Field(
+        default_factory=_all_hours_available,
+        description=(
+            "24 booleans. true = grid available (import up to max_import_kw); "
+            "false = grid outage (import is exactly 0 kW in that hour)."
+        ),
+    )
+
+    @property
+    def outage_hours(self) -> list[int]:
+        return [hour for hour, up in enumerate(self.availability) if not up]
+
+
+class ResilienceSpec(StrictModel):
+    """Load priorities and the rules for what may be left unserved.
+
+    Building demand is split every hour into a critical part (labs, servers, medical,
+    safety lighting, water pumping) and a flexible part:
+
+        critical[h] = critical_load_fraction * building_demand[h]
+        flexible[h] = building_demand[h] - critical[h]
+
+    With ``allow_load_shedding = false`` (default, identical to Phase 3.1) every load and
+    the EV requirement must be fully served, otherwise the scenario is infeasible. With
+    ``true`` the optimizer may leave load unserved, strictly in priority order
+    (critical first), and reports exactly how much.
+    """
+
+    allow_load_shedding: bool = Field(
+        False,
+        description=(
+            "Resilience mode. false: all demand, the EV requirement and the end-of-day "
+            "battery requirement are hard constraints. true: unserved energy is allowed "
+            "but minimized in strict priority order and reported explicitly."
+        ),
+    )
+    critical_load_fraction: float = Field(
+        0.35, ge=0, le=1, allow_inf_nan=False,
+        description=(
+            "SIMULATION ASSUMPTION. Share of building demand that is critical, applied "
+            "to every hour."
+        ),
+    )
+    unserved_critical_penalty_inr_per_kwh: float = Field(
+        200.0, ge=0, le=100_000, allow_inf_nan=False,
+        description=(
+            "SIMULATION ASSUMPTION, not a market price: economic value of one kWh of "
+            "critical load left unserved. Used to report unserved_energy_penalty_inr; "
+            "the optimizer's priority does not depend on it."
+        ),
+    )
+    unserved_flexible_penalty_inr_per_kwh: float = Field(
+        20.0, ge=0, le=100_000, allow_inf_nan=False,
+        description=(
+            "SIMULATION ASSUMPTION, not a market price: economic value of one kWh of "
+            "flexible load or EV charging left unserved (reporting only)."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _check_penalty_order(self) -> "ResilienceSpec":
+        if self.unserved_critical_penalty_inr_per_kwh < self.unserved_flexible_penalty_inr_per_kwh:
+            raise ValueError(
+                "unserved_critical_penalty_inr_per_kwh must be at least "
+                "unserved_flexible_penalty_inr_per_kwh (critical load is worth more)"
+            )
+        return self
 
 
 class BillingSpec(StrictModel):
@@ -222,7 +299,14 @@ class CampusScenario(StrictModel):
     name: str = Field("Default campus day", min_length=1, max_length=100)
     description: str | None = Field(None, max_length=1000)
     solar_generation_kw: HourlyNonNegPower = Field(
-        description="Available solar PV power per hour, in kW (>= 0)."
+        description="Forecast solar PV power per hour, in kW (>= 0)."
+    )
+    solar_multiplier: HourlyFraction = Field(
+        default_factory=lambda: [1.0] * HORIZON_HOURS,
+        description=(
+            "24 values in [0, 1]: actual available solar = forecast x multiplier "
+            "(0.7 = 70 % of the forecast). Default 1.0 in every hour."
+        ),
     )
     building_demand_kw: HourlyPositivePower = Field(
         description="Building electricity demand per hour, in kW (> 0), excluding EV and battery."
@@ -237,3 +321,20 @@ class CampusScenario(StrictModel):
     ev: EVChargingSpec = Field(default_factory=EVChargingSpec)
     grid: GridSpec = Field(default_factory=GridSpec)
     billing: BillingSpec = Field(default_factory=BillingSpec)
+    resilience: ResilienceSpec = Field(default_factory=ResilienceSpec)
+
+    # ---- derived hourly series (not serialized) -----------------------------------------
+    @property
+    def available_solar_kw(self) -> list[float]:
+        """Solar that can actually be used: forecast x multiplier (kW)."""
+        return [f * m for f, m in zip(self.solar_generation_kw, self.solar_multiplier)]
+
+    @property
+    def critical_demand_kw(self) -> list[float]:
+        fraction = self.resilience.critical_load_fraction
+        return [fraction * d for d in self.building_demand_kw]
+
+    @property
+    def flexible_demand_kw(self) -> list[float]:
+        """building demand - critical demand, so the two always add up exactly."""
+        return [d - c for d, c in zip(self.building_demand_kw, self.critical_demand_kw)]

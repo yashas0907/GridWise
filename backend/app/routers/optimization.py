@@ -37,6 +37,7 @@ def run(request: OptimizationRunRequest | None = None) -> OptimizationRunRespons
             status_code=422,
             detail={
                 "code": "optimization_infeasible",
+                "resilience_status": "infeasible",
                 "message": exc.message,
                 "solver_message": exc.solver_message,
                 "diagnostics": exc.diagnostics,

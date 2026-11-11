@@ -1,6 +1,6 @@
 """Request-side models: objective weights, solver options, baseline policy."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -101,12 +101,34 @@ class BaselinePolicy(StrictModel):
     battery_discharge_window: HourWindow = Field(default_factory=_default_discharge_window)
 
 
+PresetId = Literal[
+    "normal_day",
+    "evening_grid_failure",
+    "extended_grid_failure",
+    "solar_disruption",
+    "combined_extreme_stress",
+]
+
+
 class OptimizationRunRequest(StrictModel):
     """Body of ``POST /api/optimization/run``. Every field is optional."""
 
     scenario: CampusScenario | None = Field(
         None, description="Scenario to run. Omit to use the default deterministic campus day."
     )
+    preset: PresetId | None = Field(
+        None,
+        description=(
+            "Run one of the deterministic resilience presets instead of a custom scenario "
+            "(see GET /api/energy/presets). Cannot be combined with 'scenario'."
+        ),
+    )
     weights: OptimizationWeights = Field(default_factory=OptimizationWeights)
     solver: SolverOptions = Field(default_factory=SolverOptions)
     baseline_policy: BaselinePolicy = Field(default_factory=BaselinePolicy)
+
+    @model_validator(mode="after")
+    def _one_scenario_source(self) -> "OptimizationRunRequest":
+        if self.scenario is not None and self.preset is not None:
+            raise ValueError("give either 'scenario' or 'preset', not both")
+        return self

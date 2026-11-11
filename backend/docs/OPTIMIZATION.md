@@ -14,6 +14,7 @@ Code map (`backend/app/`):
 | The MILP | `services/optimizer.py` |
 | Independent physics check of any schedule | `services/validation.py` |
 | Metrics (bill, wear, energy, carbon) and comparison | `services/metrics.py` |
+| Resilience presets A-E (data only) | `services/scenario_presets.py` |
 | Orchestration | `services/optimization_service.py` |
 | HTTP endpoints | `routers/energy.py`, `routers/optimization.py` |
 
@@ -55,8 +56,12 @@ For every hour `t` (the optimizer chooses all of these):
 | `curtail[t]` | solar power deliberately wasted | kW | 0 to available solar |
 | `mode[t]` | **binary**: 1 = battery may charge, 0 = battery may discharge | - | {0, 1} |
 | `peak` | highest hourly grid import of the day | kW | 0 to grid limit |
+| `u_crit[t]` | critical demand **not** served (resilience mode only) | kW | 0 to critical demand |
+| `u_flex[t]` | flexible demand **not** served (resilience mode only) | kW | 0 to flexible demand |
+| `ev_short` | EV energy **not** delivered by the deadline (resilience mode only) | kWh | 0 to EV requirement |
+| `soc_short` | end-of-day battery shortfall (resilience mode only) | kWh | 0 to floor - min SOC |
 
-That is 170 variables, 24 of them binary. Because some variables must be whole
+That is 170 variables, 24 of them binary (220 in resilience mode; still 24 binary). Because some variables must be whole
 numbers (0 or 1) the problem is a **mixed-integer linear program (MILP)**.
 
 ## 3. Bill, battery wear and objective
@@ -149,8 +154,11 @@ means peak shaving.
 
 For every hour `t = 0..23`:
 
-1. **Energy balance** (what comes in equals what goes out):
-   `grid[t] + (solar[t] - curtail[t]) + discharge[t] = demand[t] + ev[t] + charge[t]`
+1. **Energy balance** (what comes in equals what goes out; only *served* load is supplied):
+   `grid[t] + (solar_available[t] - curtail[t]) + discharge[t] = (critical[t] - u_crit[t]) + (flexible[t] - u_flex[t]) + ev[t] + charge[t]`
+   with `solar_available[t] = solar_forecast[t] x solar_multiplier[t]`. When load shedding is
+   disabled `u_crit = u_flex = 0`, which is exactly the Phase 3.1 balance
+   `grid + solar used + discharge = demand + ev + charge`.
 2. **Battery state of charge** (with efficiencies `eta_c`, `eta_d`):
    `soc[t+1] = soc[t] + eta_c * charge[t] * dt - discharge[t] * dt / eta_d`
    Charging stores only `eta_c` of the energy; releasing 1 kWh to the bus drains
@@ -168,6 +176,10 @@ For every hour `t = 0..23`:
    the objective pushes it down to exactly the highest import.
 10. **Start and end of the day**: `soc[0]` equals the initial charge. If the scenario sets
     `end_of_day_soc_at_least_initial` (default true), `soc[24] >= floor`. See "Fair comparison" below.
+
+**Grid outage**: in an hour with `grid.availability[t] = false` the upper bound of
+`grid[t]` is 0, so grid import is exactly 0 kW. The schedule extraction also sets it to the
+literal value 0.0, and the validator checks `grid == 0` with no tolerance.
 
 There is **no grid export** (no net metering). Surplus solar that cannot be used or stored
 is curtailed.
@@ -237,6 +249,13 @@ requirement falls back to the initial charge and the response says so in `warnin
   scenario solves in about 20 ms on the development machine.
 - These non-optimal paths cannot be triggered naturally on a problem this small, so the tests
   (`tests/test_solver_safety.py`) replace the solver call with stand-ins for each status.
+
+In resilience mode (`solver.method = "lexicographic"`) four MILPs are solved in sequence
+(see section 10.4). Each one is listed in `solver.priority_stages` with its own status,
+optimum and solve time. The overall status is `optimal`, and `proven_optimal` is true, only if
+**every** stage was proven optimal. The 10-second limit covers all stages together. If time runs
+out after an earlier stage, that stage's schedule is returned as `time_limit_feasible`: higher
+priorities are met, but cost is not optimized.
 
 Other fields: `solve_time_ms`, `num_variables`, `num_binary_variables`, `num_constraints`,
 `terminal_soc_floor_kwh`; the top-level `execution_time_ms` covers model build + solve +
@@ -347,7 +366,215 @@ Reading it honestly:
 - All solar is used in both schedules (self-consumption 100 %) because demand always
   exceeds solar output.
 
-## 10. Known limitations
+## 10. Resilience engine (Phase 3.2)
+
+The question it answers: *what happens to the campus when the grid fails, solar output drops
+and the battery is not enough, and how should the scarce energy be used?* Everything below is
+the same MILP, extended. It is not a heuristic, and no outcome is hard-coded.
+
+### 10.1 Inputs
+
+| Input | Where | Default | Meaning |
+|---|---|---|---|
+| Grid availability | `grid.availability` (24 booleans) | all true | false = outage: grid import exactly 0 |
+| Solar multiplier | `solar_multiplier` (24 values in [0, 1]) | all 1.0 | available solar = forecast x multiplier |
+| Load shedding | `resilience.allow_load_shedding` | false | false: every kWh must be served (Phase 3.1 rules); true: unserved energy allowed, minimized in priority order |
+| Critical share | `resilience.critical_load_fraction` | 0.35 | **assumption**: share of building demand that is critical, every hour |
+| Critical penalty | `resilience.unserved_critical_penalty_inr_per_kwh` | 200 | **assumption, not a market price**: value of 1 kWh of critical load not served (reporting only) |
+| Flexible penalty | `resilience.unserved_flexible_penalty_inr_per_kwh` | 20 | **assumption**: value of 1 kWh of flexible load or EV energy not served (reporting only) |
+
+`critical[t] = fraction x demand[t]` and `flexible[t] = demand[t] - critical[t]`, so the two always
+add up exactly to the building demand. All lists are validated for length (24) and range. The
+critical penalty must be at least the flexible penalty.
+
+### 10.2 Two modes
+
+- **Load shedding disabled** (default). Demand, the EV requirement and the end-of-day battery
+  requirement are hard constraints. The model, its size (170 variables, 121 constraints) and its
+  results are identical to Phase 3.1. An outage that cannot be covered by solar and the battery
+  makes the scenario **infeasible** (HTTP 422, `resilience_status: "infeasible"`), with
+  diagnostics that suggest enabling load shedding.
+- **Load shedding enabled** (resilience mode; all presets). The variables `u_crit`, `u_flex`,
+  `ev_short` and `soc_short` exist, and the four-stage priority optimization of 10.4 is used. The
+  model is then always feasible: in the worst case nothing is served, and that is reported.
+
+### 10.3 EV and end-of-day battery under outages
+
+Keeping the EV deadline and the end-of-day battery requirement as hard constraints during an
+outage would be dangerous: the only way to satisfy them could be to **shed critical load**
+(charge the EVs, or refill the battery, instead of keeping the labs running). In resilience mode
+both therefore become explicit, reported shortfalls with lower priority than building load:
+
+```
+sum_t ev[t] * dt + ev_short = required EV energy        (ev_short is reported as ev_unserved_kwh)
+soc[24] + soc_short >= end-of-day floor                 (soc_short is reported as terminal_soc_shortfall_kwh)
+```
+
+Nothing is relaxed silently. Each shortfall is minimized at its own priority level, appears in
+the schedule, is checked by the validator, and produces a warning.
+
+### 10.4 Priority: lexicographic optimization
+
+Priority order: **critical building load > flexible building load and EV charging > end-of-day
+battery > cost**. It is enforced by solving four MILPs in sequence, each keeping the previous
+optima fixed:
+
+```
+stage 1  U1 = min  sum_t u_crit[t]*dt
+stage 2  U2 = min  sum_t u_flex[t]*dt + ev_short          s.t. sum u_crit*dt <= U1 + 1e-6
+stage 3  U3 = min  soc_short                              s.t. ... <= U1, ... <= U2 (+1e-6 each)
+stage 4       min  economic objective of section 3.3      s.t. all three fixed
+```
+
+Why this is exact. Suppose the final schedule left critical load unserved while some energy
+could have served it. For example, the same hour serves flexible load or EV charging, curtails
+solar or leaves grid capacity unused, or battery energy went to flexible load earlier.
+Re-directing that energy gives a feasible schedule with *less* critical unserved energy, which
+contradicts stage 1. No penalty weight has to be "big enough", so there is no numerical
+instability.
+
+**Tolerance.** The fixed optima get an *absolute* slack of 1e-6 kWh. A relative slack was tried
+first. The validator caught the economic stage exploiting it: it left about 0.002 kWh of flexible
+load unserved to save money. Absolute slack removes that loophole.
+
+**Cost.** Four solves take about 47-63 ms in-process on the development machine (about 18 ms
+for the single stage) and about 117-139 ms of server-reported time in a live uvicorn run. The
+API stays synchronous.
+
+**Interpretation of the priority.** Stage 2 minimizes *total* non-critical energy unserved.
+Flexible load and EV energy have equal weight, and loads are shed only when physically
+necessary, never to save money (no economic demand response).
+
+### 10.5 Baseline in an outage (backup mode)
+
+The rule-based baseline has **no foresight**. In normal hours it follows the Phase 3.1 rules. In
+an outage hour it acts like a typical backup controller: it uses solar plus the battery (down to
+the minimum state of charge, within the power limit) and serves critical load, then flexible
+load, then EV charging. Its EV charger resumes after an outage until the requirement is met or
+the deadline passes. The optimizer, by contrast, knows the outage hours in advance (labelled as
+the `perfect_foresight` assumption). It can pre-charge and *save* battery energy for critical
+load later in the outage.
+
+### 10.6 Validation
+
+On top of the Phase 3.1 checks, `validate_schedule` independently verifies:
+- grid import == 0 in every outage hour (exact)
+- solar used + curtailed = forecast x multiplier
+- served + unserved = demand, for critical and flexible load
+- the energy balance with served loads only
+- no unserved energy, EV shortfall or end-of-day shortfall when load shedding is disabled
+- that the EV shortfall and end-of-day shortfall are reported exactly (neither hidden nor inflated)
+- **priority rules**: in an hour where critical load is short, there is no flexible load served,
+  no EV charging, no curtailed solar, no unused grid capacity, and no battery charging (with
+  losses). Where flexible load is short there is no curtailed solar and no unused grid capacity.
+  If the EV requirement is unmet, there is no unused grid capacity in its window.
+
+The priority rules are necessary conditions. A violation proves the schedule is mis-prioritized.
+They are applied to the baseline as well.
+
+### 10.7 Resilience metrics and status
+
+`resilience.scenario` (identical for both schedules):
+- `outage_hours`, `grid_available_hours`, `outage_hour_indices`
+- `solar_generation_forecast_kwh` and `solar_generation_available_kwh` (forecast x multiplier)
+- `critical_demand_kwh`, `flexible_demand_kwh`, `ev_required_energy_kwh`
+- `total_load_kwh` (critical + flexible + EV requirement)
+
+`resilience.baseline` / `resilience.optimized`, measured from the schedule only:
+
+| Field | Definition | Unit / denominator |
+|---|---|---|
+| `unserved_critical_energy_kwh` | sum of `u_crit` | kWh |
+| `unserved_flexible_energy_kwh` | sum of `u_flex` | kWh |
+| `ev_unserved_energy_kwh` | EV requirement - delivered | kWh |
+| `critical_load_served_percentage` | 100 x served critical / critical demand | % of critical demand (null if none) |
+| `flexible_load_served_percentage` | 100 x served flexible / flexible demand | % of flexible demand |
+| `total_load_served_percentage` | 100 x (served building load + delivered EV) / total load | % of `total_load_kwh` |
+| `critical_load_reliability` | hours with critical load fully served / hours with critical demand | 0-1 (null if none) |
+| `critical_loss_of_load_hours` | hours with any critical load unserved | hours |
+| `battery_energy_delivered_kwh` | battery discharge at the bus, whole day | kWh |
+| `battery_energy_delivered_during_outages_kwh` / `solar_energy_used_during_outages_kwh` | same, outage hours only | kWh |
+| `battery_final_soc_kwh`, `terminal_soc_shortfall_kwh` | state of charge at 24:00, shortfall vs requirement | kWh |
+| `unserved_energy_penalty_inr` | critical penalty x critical unserved + flexible penalty x (flexible + EV unserved) | INR, **assumption-based**, never billed |
+
+`resilience_status` comes from the **measured service**, never from the solver status:
+
+| Status | Meaning |
+|---|---|
+| `fully_served` | all critical and flexible demand and the EV requirement served |
+| `critical_load_protected` | all critical demand served; some flexible load or EV energy is not |
+| `critical_load_at_risk` | some critical demand is not served |
+| `infeasible` | load shedding disabled and no valid schedule exists (HTTP 422 only) |
+
+Unserved amounts below 1e-4 kWh count as zero for the status. `critical_load_reliability`
+depends on how the unserved energy is spread over hours. Stage 1 minimizes energy, not hours,
+so among equally good schedules the hour count is whatever the solver returns.
+
+### 10.8 Presets (deterministic, synthetic)
+
+All are derived from the default campus day, run in resilience mode, and go through the same
+optimization and validation. Nothing about their results is encoded.
+
+| Preset (`preset` id) | Change from the default day |
+|---|---|
+| A `normal_day` | none |
+| B `evening_grid_failure` | grid outage 18:00-21:00 (hours 18-20) |
+| C `extended_grid_failure` | grid outage 14:00-22:00 (hours 14-21, 8 h) |
+| D `solar_disruption` | solar multiplier 0.7 in hours 10-15 |
+| E `combined_extreme_stress` | outage 10:00-18:00 (hours 10-17) + solar 0.6 all day + battery 400 kWh / 100 kW |
+
+**Measured results** (live API run, HiGHS `optimal` and `proven_optimal` for every preset,
+validation passed):
+
+| Preset | Schedule | Status | Critical served | Total served | Unserved critical / flexible / EV (kWh) | Battery in outage (kWh) | Final SOC (kWh) |
+|---|---|---|---:|---:|---|---:|---:|
+| A | baseline | fully_served | 100 % | 100 % | 0 / 0 / 0 | 0 | 400.0 |
+| A | optimized | fully_served | 100 % | 100 % | 0 / 0 / 0 | 0 | 400.0 |
+| B | baseline | critical_load_protected | 100 % | 92.71 % | 0 / 740.0 / 0 | 600.0 | 128.4 |
+| B | optimized | critical_load_protected | 100 % | 92.71 % | 0 / 740.0 / 0 | 600.0 | 400.0 |
+| C | baseline | critical_load_at_risk | 80.42 % | 73.90 % | 678.8 / 1,969.1 / 0 | 646.0 | 80.0 |
+| C | optimized | critical_load_at_risk | **96.29 %** | 73.90 % | **128.7** / 2,519.2 / 0 | 646.0 | 400.0 |
+| D | baseline | fully_served | 100 % | 100 % | 0 / 0 / 0 | 0 | 400.0 |
+| D | optimized | fully_served | 100 % | 100 % | 0 / 0 / 0 | 0 | 400.0 |
+| E | baseline | critical_load_at_risk | 89.43 % | 67.39 % | 366.3 / 2,821.6 / 120.0 | 323.0 | 40.0 |
+| E | optimized | critical_load_at_risk | **98.22 %** | 67.39 % | **61.8** / 3,126.1 / 120.0 | 323.0 | 200.0 |
+
+How to read these honestly:
+- **A** reproduces the Phase 3.1 optimum exactly (objective 73,217.59 INR), so resilience mode
+  does not change a normal day.
+- **B**: both schedules are limited by the battery's 200 kW power rating, so they shed the same
+  flexible load. The optimizer's only gain is refilling the battery afterwards. Its bill is
+  higher because of that, and a warning explains why.
+- **C and E**: total energy served is identical. Both schedules use all the solar and battery
+  energy they physically can. The optimizer **re-allocates** it, cutting critical unserved energy
+  by 81 % (C) and 83 % (E), and serving less flexible load instead.
+- **E**: 61.8 kWh of critical load is unserved, which **equals the physical lower bound**
+  (61.83 kWh). In hours 16-17 the critical deficit exceeds solar plus the 100 kW battery power
+  limit, so no schedule can do better. The 120 kWh EV shortfall is also physical: the outage
+  starts at 10:00, leaving only 2 charging hours (2 x 60 kWh). It is equal in both schedules.
+- **D**: 20 % less solar energy (3,064 to 2,437 kWh available) is covered by the grid; all load
+  is served.
+
+### 10.9 API
+
+```
+GET  /api/energy/presets                 list of presets A-E
+GET  /api/energy/presets/{preset_id}     full scenario of a preset (404 if unknown)
+POST /api/optimization/run               {"preset": "extended_grid_failure"}
+POST /api/optimization/run               {"scenario": {..., "grid": {"availability": [...]},
+                                           "solar_multiplier": [...],
+                                           "resilience": {"allow_load_shedding": true}}}
+```
+
+`scenario` and `preset` cannot be combined (422). New response fields: `scenario` (the exact
+input), `resilience` (10.7), `validation` (`optimized_schedule_valid`, `baseline_valid`,
+`baseline_violations`, `tolerance`, `checks`), `solver.method` and `solver.priority_stages`.
+New comparisons in `improvement`: `unserved_critical_energy_kwh`,
+`unserved_flexible_energy_kwh`, `ev_unserved_energy_kwh`, `unserved_energy_penalty_inr`.
+Schedules gain `critical_served_kw`, `flexible_served_kw`, `critical_unserved_kw`,
+`flexible_unserved_kw`, `ev_unserved_kwh` and `terminal_soc_shortfall_kwh`.
+
+## 11. Known limitations
 
 - **Simulated data.** Solar, demand, tariff and carbon curves are synthetic. The demand charge,
   battery wear cost and carbon price are assumptions (listed in the response's `assumptions`).
@@ -358,6 +585,17 @@ Reading it honestly:
   re-measured with wear 3.
 - **Wear is linear in throughput.** Real degradation also depends on depth of discharge,
   temperature, C-rate and calendar ageing.
+- **Resilience: perfect foresight of the disruption.** The optimizer knows the outage hours
+  and the solar reduction in advance (like a planned outage or a storm warning). An unplanned
+  outage would make its advantage over the reactive baseline smaller.
+- **Resilience: one critical share for every hour.** Real critical load is a list of specific
+  circuits with their own profiles. There is no load priority within a tier and no
+  minimum-run-time for loads.
+- **Resilience: shedding is never economic.** Load is curtailed only when physically
+  necessary; demand response for money is not modelled.
+- **Resilience: hourly resolution.** Sub-hour events (switching transients, battery inrush,
+  generator start-up) are not modelled, and there is no diesel generator or islanding control
+  logic. Nothing here controls real equipment.
 - **Fixed 24 x 1 h horizon, single day.** No overnight EV windows crossing midnight, no
   carry-over between days, no 15-minute resolution.
 - **Single aggregated EV fleet and single battery**, 100 % charger efficiency, no vehicle-level

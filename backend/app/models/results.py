@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from app.models.optimization import OptimizationWeights
-from app.models.scenario import HORIZON_HOURS
+from app.models.scenario import HORIZON_HOURS, CampusScenario
 
 Hourly = Annotated[list[float], Field(min_length=HORIZON_HOURS, max_length=HORIZON_HOURS)]
 
@@ -19,8 +19,11 @@ class HourlySchedule(BaseModel):
 
     Energy balance in each hour (all kW):
         grid_import + solar_used + battery_discharge
-            = building_demand + ev_charge + battery_charge
-    and  solar_used + solar_curtailed = solar available.
+            = critical_served + flexible_served + ev_charge + battery_charge
+    with  critical_served + critical_unserved = critical demand,
+          flexible_served + flexible_unserved = flexible demand,
+          solar_used + solar_curtailed = available solar (forecast x multiplier).
+    Unserved demand is never counted as supplied electricity.
     """
 
     grid_import_kw: Hourly
@@ -32,6 +35,19 @@ class HourlySchedule(BaseModel):
         description="Battery state of charge at the END of each hour (kWh)."
     )
     ev_charge_kw: Hourly
+    critical_served_kw: Hourly
+    flexible_served_kw: Hourly
+    critical_unserved_kw: Hourly
+    flexible_unserved_kw: Hourly
+    ev_unserved_kwh: float = Field(
+        description="EV energy requirement that was NOT delivered by the deadline (kWh)."
+    )
+    terminal_soc_shortfall_kwh: float = Field(
+        description=(
+            "How far the final state of charge is below the end-of-day requirement (kWh). "
+            "Non-zero only in resilience mode, when meeting it would have meant shedding load."
+        )
+    )
 
 
 class ScheduleMetrics(BaseModel):
@@ -126,6 +142,10 @@ class ImprovementMetrics(BaseModel):
     carbon_emissions_kg: MetricComparison
     peak_grid_demand_kw: MetricComparison
     objective_value_inr: MetricComparison
+    unserved_critical_energy_kwh: MetricComparison
+    unserved_flexible_energy_kwh: MetricComparison
+    ev_unserved_energy_kwh: MetricComparison
+    unserved_energy_penalty_inr: MetricComparison
 
 
 SolverStatus = Literal[
@@ -138,8 +158,27 @@ SolverStatus = Literal[
 ]
 
 
+class PriorityStage(BaseModel):
+    """One solve of the lexicographic (strict priority) optimization."""
+
+    name: Literal["critical_load", "non_critical_load", "end_of_day_battery", "economic"]
+    status: SolverStatus
+    objective_value: float | None = Field(
+        description="Optimum of this stage (kWh for the first three stages, INR for 'economic')."
+    )
+    solve_time_ms: float
+
+
 class SolverInfo(BaseModel):
     status: SolverStatus
+    method: Literal["single_stage", "lexicographic"] = Field(
+        description=(
+            "single_stage: one economic MILP (load shedding disabled). lexicographic: "
+            "critical load, then non-critical load, then end-of-day battery, then cost, "
+            "each stage holding the previous optima fixed."
+        )
+    )
+    priority_stages: list[PriorityStage]
     proven_optimal: bool = Field(
         description=(
             "True only when HiGHS reports optimality (status 'optimal'). A schedule returned "
@@ -160,7 +199,83 @@ class SolverInfo(BaseModel):
     )
 
 
-AssumptionKind = Literal["billing_assumption", "cost_assumption", "objective_only", "scenario_data"]
+AssumptionKind = Literal[
+    "billing_assumption", "cost_assumption", "objective_only", "scenario_data", "resilience_assumption"
+]
+
+ResilienceStatus = Literal[
+    "fully_served", "critical_load_protected", "critical_load_at_risk", "infeasible"
+]
+
+
+class ResilienceScenarioSummary(BaseModel):
+    """Facts about the disruption itself (identical for both schedules)."""
+
+    load_shedding_allowed: bool
+    outage_hours: int = Field(description="Number of hours with the grid unavailable.")
+    grid_available_hours: int
+    outage_hour_indices: list[int]
+    solar_generation_forecast_kwh: float
+    solar_generation_available_kwh: float = Field(description="sum of forecast x multiplier.")
+    critical_load_fraction: float
+    critical_demand_kwh: float
+    flexible_demand_kwh: float
+    ev_required_energy_kwh: float
+    total_load_kwh: float = Field(description="critical + flexible building demand + EV requirement.")
+
+
+class ResilienceMetrics(BaseModel):
+    """How well one schedule kept the campus supplied. Measured from the schedule only;
+    the solver status plays no part."""
+
+    resilience_status: ResilienceStatus
+    unserved_critical_energy_kwh: float
+    unserved_flexible_energy_kwh: float
+    ev_unserved_energy_kwh: float
+    total_unserved_energy_kwh: float
+    critical_load_served_percentage: float | None = Field(
+        description="100 x served critical kWh / critical demand kWh (null if no critical demand)."
+    )
+    flexible_load_served_percentage: float | None
+    total_load_served_percentage: float = Field(
+        description="100 x (served building load + delivered EV energy) / total_load_kwh."
+    )
+    critical_load_reliability: float | None = Field(
+        description=(
+            "Share (0-1) of the hours with critical demand in which the critical load was "
+            "fully served."
+        )
+    )
+    critical_loss_of_load_hours: int = Field(
+        description="Hours in which some critical demand was not served."
+    )
+    battery_energy_delivered_kwh: float = Field(description="Battery discharge at the bus, whole day.")
+    battery_energy_delivered_during_outages_kwh: float
+    solar_energy_used_during_outages_kwh: float
+    battery_final_soc_kwh: float
+    terminal_soc_shortfall_kwh: float
+    unserved_energy_penalty_inr: float = Field(
+        description=(
+            "critical penalty x critical unserved + flexible penalty x (flexible unserved "
+            "+ EV unserved). Valuation assumption; not billed."
+        )
+    )
+
+
+class ResilienceReport(BaseModel):
+    scenario: ResilienceScenarioSummary
+    baseline: ResilienceMetrics
+    optimized: ResilienceMetrics
+
+
+class ValidationReport(BaseModel):
+    """Result of the independent physics check (it does not trust the solver)."""
+
+    optimized_schedule_valid: bool
+    baseline_valid: bool
+    baseline_violations: list[str]
+    tolerance: float = Field(description="Absolute tolerance in kW / kWh.")
+    checks: list[str]
 
 
 class Assumption(BaseModel):
@@ -175,6 +290,7 @@ class Assumption(BaseModel):
 
 class OptimizationRunResponse(BaseModel):
     scenario_name: str
+    scenario: CampusScenario = Field(description="The exact input scenario that was run.")
     weights: OptimizationWeights
     baseline_schedule: HourlySchedule
     optimized_schedule: HourlySchedule
@@ -188,6 +304,8 @@ class OptimizationRunResponse(BaseModel):
         )
     )
     baseline_violations: list[str]
+    resilience: ResilienceReport
+    validation: ValidationReport
     solver: SolverInfo
     execution_time_ms: float = Field(
         description="Total optimization time: model build + solve + post-processing."

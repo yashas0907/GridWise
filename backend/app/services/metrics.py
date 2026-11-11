@@ -14,9 +14,15 @@ from app.models.results import (
     HourlySchedule,
     ImprovementMetrics,
     MetricComparison,
+    ResilienceMetrics,
+    ResilienceScenarioSummary,
+    ResilienceStatus,
     ScheduleMetrics,
 )
-from app.models.scenario import TIME_STEP_HOURS, CampusScenario
+from app.models.scenario import HORIZON_HOURS, TIME_STEP_HOURS, CampusScenario
+
+# Unserved energy below this (kWh) is treated as zero when deciding a resilience status.
+SERVICE_TOLERANCE_KWH = 1e-4
 
 
 def compute_metrics(
@@ -31,7 +37,7 @@ def compute_metrics(
     dt = TIME_STEP_HOURS
     battery = scenario.battery
     grid = np.asarray(schedule.grid_import_kw, dtype=float)
-    solar = np.asarray(scenario.solar_generation_kw, dtype=float)
+    solar = np.asarray(scenario.available_solar_kw, dtype=float)  # forecast x multiplier
     solar_used = np.asarray(schedule.solar_used_kw, dtype=float)
     tariff = np.asarray(scenario.tariff_inr_per_kwh, dtype=float)
     intensity = np.asarray(scenario.grid_carbon_kg_per_kwh, dtype=float)
@@ -123,9 +129,19 @@ def _optional_compare(
     return compare(baseline, optimized, lower_is_better)
 
 
-def compare_metrics(baseline: ScheduleMetrics, optimized: ScheduleMetrics) -> ImprovementMetrics:
+def compare_metrics(
+    baseline: ScheduleMetrics,
+    optimized: ScheduleMetrics,
+    baseline_resilience: ResilienceMetrics,
+    optimized_resilience: ResilienceMetrics,
+) -> ImprovementMetrics:
     def lower(name: str) -> MetricComparison:
         return compare(getattr(baseline, name), getattr(optimized, name), lower_is_better=True)
+
+    def lower_res(name: str) -> MetricComparison:
+        return compare(
+            getattr(baseline_resilience, name), getattr(optimized_resilience, name), True
+        )
 
     return ImprovementMetrics(
         grid_import_kwh=lower("total_grid_import_kwh"),
@@ -149,7 +165,20 @@ def compare_metrics(baseline: ScheduleMetrics, optimized: ScheduleMetrics) -> Im
         carbon_emissions_kg=lower("carbon_emissions_kg"),
         peak_grid_demand_kw=lower("peak_grid_demand_kw"),
         objective_value_inr=lower("objective_value_inr"),
+        unserved_critical_energy_kwh=lower_res("unserved_critical_energy_kwh"),
+        unserved_flexible_energy_kwh=lower_res("unserved_flexible_energy_kwh"),
+        ev_unserved_energy_kwh=lower_res("ev_unserved_energy_kwh"),
+        unserved_energy_penalty_inr=lower_res("unserved_energy_penalty_inr"),
     )
+
+
+_PRIORITY_REASON = (
+    "Critical load is served first, so lower-priority load absorbs the shortfall instead."
+)
+_WORSENED_REASONS = {
+    "unserved_flexible_energy_kwh": _PRIORITY_REASON,
+    "ev_unserved_energy_kwh": _PRIORITY_REASON,
+}
 
 
 def worsened_metric_warnings(improvement: ImprovementMetrics) -> list[str]:
@@ -162,9 +191,102 @@ def worsened_metric_warnings(improvement: ImprovementMetrics) -> list[str]:
             continue
         pct = comparison.improvement_percent
         pct_text = f"{abs(pct):.2f}% worse" if pct is not None else "worse"
+        reason = _WORSENED_REASONS.get(
+            name, "The optimizer minimizes the weighted objective, not every individual metric."
+        )
         warnings.append(
             f"The optimized schedule is {pct_text} than the baseline on '{name}' "
-            f"(baseline {comparison.baseline:.4g}, optimized {comparison.optimized:.4g}). "
-            "The optimizer minimizes the weighted objective, not every individual metric."
+            f"(baseline {comparison.baseline:.4g}, optimized {comparison.optimized:.4g}). {reason}"
         )
     return warnings
+
+
+# ---- resilience ----------------------------------------------------------------------------
+
+def resilience_status(
+    unserved_critical_kwh: float, unserved_flexible_kwh: float, ev_unserved_kwh: float
+) -> ResilienceStatus:
+    """Status from MEASURED service only (never from the solver status).
+
+    fully_served             nothing unserved: all building load and the EV requirement
+    critical_load_protected  all critical load served; some flexible load or EV energy is not
+    critical_load_at_risk    some critical load is not served
+    ("infeasible" is used only when no physically valid schedule exists at all.)
+    """
+    if unserved_critical_kwh > SERVICE_TOLERANCE_KWH:
+        return "critical_load_at_risk"
+    if unserved_flexible_kwh > SERVICE_TOLERANCE_KWH or ev_unserved_kwh > SERVICE_TOLERANCE_KWH:
+        return "critical_load_protected"
+    return "fully_served"
+
+
+def summarize_resilience_scenario(scenario: CampusScenario) -> ResilienceScenarioSummary:
+    dt = TIME_STEP_HOURS
+    outages = scenario.grid.outage_hours
+    critical = float(np.sum(scenario.critical_demand_kw) * dt)
+    flexible = float(np.sum(scenario.flexible_demand_kw) * dt)
+    return ResilienceScenarioSummary(
+        load_shedding_allowed=scenario.resilience.allow_load_shedding,
+        outage_hours=len(outages),
+        grid_available_hours=HORIZON_HOURS - len(outages),
+        outage_hour_indices=outages,
+        solar_generation_forecast_kwh=float(np.sum(scenario.solar_generation_kw) * dt),
+        solar_generation_available_kwh=float(np.sum(scenario.available_solar_kw) * dt),
+        critical_load_fraction=scenario.resilience.critical_load_fraction,
+        critical_demand_kwh=critical,
+        flexible_demand_kwh=flexible,
+        ev_required_energy_kwh=scenario.ev.required_energy_kwh,
+        total_load_kwh=critical + flexible + scenario.ev.required_energy_kwh,
+    )
+
+
+def compute_resilience_metrics(scenario: CampusScenario, schedule: HourlySchedule) -> ResilienceMetrics:
+    dt = TIME_STEP_HOURS
+    res = scenario.resilience
+    outage = ~np.asarray(scenario.grid.availability, dtype=bool)
+    crit_demand = np.asarray(scenario.critical_demand_kw, dtype=float)
+    flex_demand = np.asarray(scenario.flexible_demand_kw, dtype=float)
+    crit_unserved = np.asarray(schedule.critical_unserved_kw, dtype=float)
+    flex_unserved = np.asarray(schedule.flexible_unserved_kw, dtype=float)
+    discharge = np.asarray(schedule.battery_discharge_kw, dtype=float)
+    solar_used = np.asarray(schedule.solar_used_kw, dtype=float)
+
+    crit_total = float(crit_demand.sum() * dt)
+    flex_total = float(flex_demand.sum() * dt)
+    u_crit = float(crit_unserved.sum() * dt)
+    u_flex = float(flex_unserved.sum() * dt)
+    u_ev = float(schedule.ev_unserved_kwh)
+    total_load = crit_total + flex_total + scenario.ev.required_energy_kwh
+    total_unserved = u_crit + u_flex + u_ev
+
+    def pct(unserved: float, demand: float) -> float | None:
+        return 100.0 * (demand - unserved) / demand if demand > 0 else None
+
+    hours_with_critical = crit_demand > 0
+    lost_hours = hours_with_critical & (crit_unserved * dt > SERVICE_TOLERANCE_KWH)
+    reliability = (
+        float((hours_with_critical & ~lost_hours).sum() / hours_with_critical.sum())
+        if hours_with_critical.any() else None
+    )
+
+    return ResilienceMetrics(
+        resilience_status=resilience_status(u_crit, u_flex, u_ev),
+        unserved_critical_energy_kwh=u_crit,
+        unserved_flexible_energy_kwh=u_flex,
+        ev_unserved_energy_kwh=u_ev,
+        total_unserved_energy_kwh=total_unserved,
+        critical_load_served_percentage=pct(u_crit, crit_total),
+        flexible_load_served_percentage=pct(u_flex, flex_total),
+        total_load_served_percentage=100.0 * (total_load - total_unserved) / total_load,
+        critical_load_reliability=reliability,
+        critical_loss_of_load_hours=int(lost_hours.sum()),
+        battery_energy_delivered_kwh=float(discharge.sum() * dt),
+        battery_energy_delivered_during_outages_kwh=float(discharge[outage].sum() * dt),
+        solar_energy_used_during_outages_kwh=float(solar_used[outage].sum() * dt),
+        battery_final_soc_kwh=float(schedule.battery_soc_kwh[-1]),
+        terminal_soc_shortfall_kwh=float(schedule.terminal_soc_shortfall_kwh),
+        unserved_energy_penalty_inr=(
+            res.unserved_critical_penalty_inr_per_kwh * u_crit
+            + res.unserved_flexible_penalty_inr_per_kwh * (u_flex + u_ev)
+        ),
+    )

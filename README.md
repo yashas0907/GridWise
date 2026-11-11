@@ -2,7 +2,7 @@
 
 AI-powered energy optimization for campuses and commercial buildings, built for HackGlobal 2026.
 
-**Development status: Phase 3.1 - optimization engine with defensible economics (backend only).** The backend can simulate a 24-hour campus scenario, compute a rule-based baseline and a mixed-integer linear optimization (SciPy/HiGHS), and compare them. The bill is calculated from explicit billing settings only, and battery wear is costed for both schedules. The frontend is still only the connection-status shell; there is no dashboard, forecasting or AI assistant yet. See [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md).
+**Development status: Phase 3.2 - energy resilience engine (backend only).** The backend can simulate a 24-hour campus scenario, compute a rule-based baseline and a mixed-integer linear optimization (SciPy/HiGHS), and compare them. The bill is calculated from explicit billing settings only, and battery wear is costed for both schedules. It can also simulate grid outages and solar shortfalls: it splits demand into critical and flexible load, serves critical load first (proven by lexicographic optimization), and reports exactly how much energy goes unserved. Five deterministic presets (A-E) demonstrate this. The frontend is still only the connection-status shell; there is no dashboard, forecasting or AI assistant yet. See [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md).
 
 ## Description
 
@@ -97,7 +97,9 @@ The page shows a "Backend: Connected" badge when `GET /api/health` succeeds, and
 |---|---|
 | `GET /api/health` | liveness check |
 | `GET /api/energy/scenario` | the default deterministic 24-hour campus scenario (kW, kWh, INR, kg CO2e) |
-| `POST /api/optimization/run` | run baseline + optimization; body is optional (`scenario`, `weights`, `solver`, `baseline_policy`) |
+| `GET /api/energy/presets` | the five resilience presets A-E (id, name, outage hours, solar change) |
+| `GET /api/energy/presets/{preset_id}` | the full scenario of one preset (editable, can be posted back) |
+| `POST /api/optimization/run` | run baseline + optimization; body is optional (`scenario` **or** `preset`, `weights`, `solver`, `baseline_policy`) |
 
 Interactive docs: http://localhost:8000/docs. Examples (PowerShell):
 
@@ -123,6 +125,36 @@ Invalid input returns HTTP 422 with the offending field in `loc`. A scenario wit
 | `weights.carbon_price_inr_per_kg` | 2 INR per kg CO2e | steers the optimizer only; never billed |
 
 Objective weights (`weights.energy_cost_weight`, `weights.demand_charge_weight`, `weights.carbon_price_inr_per_kg`) change what the optimizer prioritizes, never the reported bill.
+
+### Resilience
+
+```powershell
+# Run a preset: grid outage 14:00-22:00
+$r = Invoke-RestMethod -Method Post http://localhost:8000/api/optimization/run -ContentType 'application/json' -Body '{"preset": "extended_grid_failure"}'
+$r.resilience.optimized | Select-Object resilience_status, critical_load_served_percentage, unserved_critical_energy_kwh, unserved_flexible_energy_kwh
+```
+
+A scenario becomes a resilience scenario through three inputs:
+- `grid.availability`: 24 booleans, where false means an outage with grid import exactly 0.
+- `solar_multiplier`: 24 values in [0, 1] that scale the solar forecast.
+- `resilience.allow_load_shedding: true`.
+
+With load shedding disabled (the default), all demand must be served, exactly as in Phase 3.1, so an outage that cannot be covered returns HTTP 422 `optimization_infeasible` with guidance. With it enabled, the response's `resilience` block reports each schedule's `resilience_status`:
+- `fully_served`
+- `critical_load_protected`
+- `critical_load_at_risk`
+
+It also reports unserved critical, flexible and EV energy in kWh, served percentages and critical-load reliability. The status comes only from the measured schedule, never from the solver status.
+
+More assumptions, also listed in `assumptions`. None of them is a verified price:
+
+| Setting | Default | Role |
+|---|---|---|
+| `scenario.resilience.critical_load_fraction` | 0.35 | share of building demand that is critical |
+| `scenario.resilience.unserved_critical_penalty_inr_per_kwh` | 200 INR/kWh | value of unserved critical energy (reporting only; priority does not depend on it) |
+| `scenario.resilience.unserved_flexible_penalty_inr_per_kwh` | 20 INR/kWh | value of unserved flexible or EV energy (reporting only) |
+
+The optimizer is assumed to know the outage in advance (perfect foresight); the baseline only reacts. See section 10 of [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md) for the formulation and the measured preset results.
 
 ## Test and build
 
