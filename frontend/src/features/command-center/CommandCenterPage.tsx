@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Play, RotateCcw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { queryKeys, useDefaultScenario, useRun } from '../../api/queries'
 import type { Assumption, CampusScenario, OptimizationRunRequest, OptimizationRunResponse } from '../../api/types'
 import { PageHeader } from '../../app/PageHeader'
@@ -271,8 +272,17 @@ export function CommandCenterPage() {
               </div>
             )}
           </Panel>
-          <Panel title="Energy flow" description="Where the Digital Twin will draw this run hour by hour." className="lg:col-span-2 2xl:col-span-1">
-            <FlowSchematic caption="Layout only. Live flows arrive with the Digital Twin." />
+          <Panel
+            title="Energy flow"
+            description="The campus layout the Digital Twin animates hour by hour."
+            className="lg:col-span-2 2xl:col-span-1"
+            actions={
+              <Link to="/twin" className="text-xs font-medium text-cyan hover:underline">
+                Open the Digital Twin
+              </Link>
+            }
+          >
+            <FlowSchematic caption="Layout only. Live hourly flows for each scenario are in the Digital Twin." />
           </Panel>
         </div>
       </div>

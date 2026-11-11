@@ -89,3 +89,26 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Digital Twin: dashes travel along a flow line in the direction the energy moves. The
+   pattern repeats every 24 units, so moving it by 24 loops seamlessly. Without motion the
+   static arrowheads still show the direction. */
+@keyframes twin-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.twin-flow-animated {
+  animation: twin-flow 1.1s linear infinite;
+}
+
+/* SVG groups do not draw an outline reliably, so a focused node lights its own ring. */
+.twin-node {
+  cursor: pointer;
+  outline: none;
+}
+.twin-node:focus-visible .twin-node-ring {
+  stroke: var(--color-cyan);
+  stroke-width: 3;
+}

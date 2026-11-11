@@ -65,10 +65,11 @@ export function HourScrubber({
           ))}
         </div>
         <div aria-hidden className="mt-0.5 flex justify-between text-[11px] text-fg-subtle tabular">
+          {/* On phones the track is too short for five labels; keep the two ends. */}
           <span>{formatHour(0)}</span>
-          <span>{formatHour(6)}</span>
-          <span>{formatHour(12)}</span>
-          <span>{formatHour(18)}</span>
+          <span className="hidden sm:inline">{formatHour(6)}</span>
+          <span className="hidden sm:inline">{formatHour(12)}</span>
+          <span className="hidden sm:inline">{formatHour(18)}</span>
           <span>{formatHour(24)}</span>
         </div>
       </div>

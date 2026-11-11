@@ -1,6 +1,7 @@
-import { useSearchParams } from 'react-router'
+import { Waypoints } from 'lucide-react'
+import { Link } from 'react-router'
 import { presetRunRequest, usePresetRuns, usePresets, usePresetScenario, useRun } from '../../api/queries'
-import type { OptimizationRunResponse, PresetId, PresetSummary } from '../../api/types'
+import type { OptimizationRunResponse, PresetId } from '../../api/types'
 import { NAV_ITEMS } from '../../app/navigation'
 import { PageHeader } from '../../app/PageHeader'
 import {
@@ -25,6 +26,7 @@ import { CriticalShortfallStrip, LoadServiceChart, LoadServiceTable } from './Lo
 import { LOAD_SERIES } from './model'
 import { PresetSelector } from './PresetSelector'
 import { PriorityProof } from './PriorityProof'
+import { useScenarioParams } from '../shared/useScenarioParams'
 import { ResilienceOverview } from './ResilienceOverview'
 
 /** Opens on the extended outage: the clearest demonstration of critical-load protection. */
@@ -36,45 +38,6 @@ const VIEWS = [
 ] as const satisfies ReadonlyArray<{ value: ScheduleView; label: string }>
 
 const OUTAGE_LEGEND: LegendItem = { label: 'Grid outage', color: ENERGY_COLORS.unservedCritical, shape: 'band' }
-
-/** Reads ?preset, ?view and ?hour; anything invalid falls back instead of breaking the page. */
-function useResilienceParams(presets: PresetSummary[] | undefined) {
-  const [params, setParams] = useSearchParams()
-  const requested = params.get('preset')
-  const known = presets?.map((preset) => preset.id) ?? []
-  const presetId: PresetId | null =
-    presets === undefined
-      ? null
-      : (known.find((id) => id === requested) ?? known.find((id) => id === DEFAULT_PRESET) ?? known[0] ?? null)
-  const view: ScheduleView = params.get('view') === 'baseline' ? 'baseline' : 'optimized'
-  const hourParam = Number(params.get('hour'))
-  const summary = presets?.find((preset) => preset.id === presetId)
-  const defaultHour = summary?.outage_hours[0] ?? 12
-  const hour = params.has('hour') && Number.isInteger(hourParam) && hourParam >= 0 && hourParam <= 23 ? hourParam : defaultHour
-
-  function update(changes: Record<string, string | null>, replace: boolean) {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace },
-    )
-  }
-
-  return {
-    presetId,
-    view,
-    hour,
-    selectPreset: (id: PresetId) => update({ preset: id, hour: null }, false),
-    setView: (value: ScheduleView) => update({ view: value }, true),
-    setHour: (value: number) => update({ hour: String(value) }, true),
-  }
-}
 
 function Results({
   run,
@@ -199,7 +162,7 @@ function ResultsSkeleton() {
 
 export function ResilienceCenterPage() {
   const presets = usePresets()
-  const { presetId, view, hour, selectPreset, setView, setHour } = useResilienceParams(presets.data)
+  const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
   const outcomes = usePresetRuns(presets.data?.map((preset) => preset.id) ?? [])
   const scenario = usePresetScenario(presetId)
   const run = useRun(presetId ? presetRunRequest(presetId) : null)
@@ -250,6 +213,13 @@ export function ResilienceCenterPage() {
                     ? `Battery ${formatEnergy(scenario.data.battery.capacity_kwh, 0)}, ${scenario.data.battery.max_discharge_kw} kW.`
                     : ''}
                 </p>
+                <Link
+                  to={`/twin${search}`}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+                >
+                  <Waypoints aria-hidden size={14} />
+                  See this hour in the Digital Twin
+                </Link>
               </div>
               {scenario.data ? (
                 <DisruptionTimeline scenario={scenario.data} />
