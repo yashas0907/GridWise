@@ -1,0 +1,64 @@
+import {
+  ChartColumn,
+  LayoutDashboard,
+  MessagesSquare,
+  Network,
+  ShieldCheck,
+  SlidersHorizontal,
+  type LucideIcon,
+} from 'lucide-react'
+
+export interface NavItem {
+  label: string
+  /** Used in the mobile tab bar. */
+  shortLabel: string
+  path: string
+  icon: LucideIcon
+  /** One line shown in the page header and the mobile menu. */
+  summary: string
+}
+
+export const NAV_ITEMS: readonly NavItem[] = [
+  {
+    label: 'Command Center',
+    shortLabel: 'Overview',
+    path: '/',
+    icon: LayoutDashboard,
+    summary: 'The campus at a glance: today’s inputs, the latest run, and what needs attention.',
+  },
+  {
+    label: 'Digital Twin',
+    shortLabel: 'Twin',
+    path: '/twin',
+    icon: Network,
+    summary: 'How energy moves between the grid, solar, the battery and the campus, hour by hour.',
+  },
+  {
+    label: 'Optimization Studio',
+    shortLabel: 'Studio',
+    path: '/studio',
+    icon: SlidersHorizontal,
+    summary: 'Change the scenario and the optimizer’s priorities, then compare the schedules.',
+  },
+  {
+    label: 'Resilience Center',
+    shortLabel: 'Resilience',
+    path: '/resilience',
+    icon: ShieldCheck,
+    summary: 'What keeps running when the grid fails or solar drops, and what has to be shed.',
+  },
+  {
+    label: 'Analytics',
+    shortLabel: 'Analytics',
+    path: '/analytics',
+    icon: ChartColumn,
+    summary: 'Baseline against optimized, metric by metric and across scenarios.',
+  },
+]
+
+/** Reserved, not implemented: GridWise has no AI assistant yet. */
+export const COPILOT_ITEM = {
+  label: 'Copilot',
+  icon: MessagesSquare,
+  note: 'Planned. Explanations of optimization results will appear here; no assistant is connected yet.',
+} as const

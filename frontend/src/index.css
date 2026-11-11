@@ -1,10 +1,91 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: light dark;
+/*
+ * GridWise design tokens. Every colour in the app comes from here; the energy palette is
+ * mirrored in src/domain/energy.ts for charts (a test keeps the two in sync).
+ */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Consolas, monospace;
+
+  /* Surfaces, darkest to lightest */
+  --color-ink-950: #070b14;
+  --color-surface-900: #0b1220;
+  --color-surface-800: #111a2c;
+  --color-surface-700: #17233a;
+  --color-surface-600: #1f2e4a;
+
+  /* Lines */
+  --color-line: rgb(148 163 184 / 0.12);
+  --color-line-strong: rgb(148 163 184 / 0.22);
+
+  /* Text */
+  --color-fg: #e6edf7;
+  --color-fg-muted: #9aa8bf;
+  --color-fg-subtle: #64748b;
+
+  /* Brand accents: emerald = better / served / optimized, cyan = interactive / focus */
+  --color-emerald: #34d399;
+  --color-cyan: #22d3ee;
+
+  /* Feedback */
+  --color-danger: #f87171;
+  --color-warning: #fbbf24;
+
+  /* Energy palette: one meaning per colour, everywhere */
+  --color-energy-grid: #60a5fa;
+  --color-energy-solar: #fbbf24;
+  --color-energy-battery: #a78bfa;
+  --color-energy-ev: #22d3ee;
+  --color-energy-critical: #e6edf7;
+  --color-energy-flexible: #94a3b8;
+  --color-energy-unserved-critical: #f87171;
+  --color-energy-unserved-flexible: #fb923c;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-hero: 14px;
 }
 
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-ink-950);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-ink-950);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgb(34 211 238 / 0.28);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Numbers line up in every table, tile and chart label. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

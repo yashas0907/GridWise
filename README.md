@@ -2,7 +2,7 @@
 
 AI-powered energy optimization for campuses and commercial buildings, built for HackGlobal 2026.
 
-**Development status: Phase 3.2 - energy resilience engine (backend only).** The backend can simulate a 24-hour campus scenario, compute a rule-based baseline and a mixed-integer linear optimization (SciPy/HiGHS), and compare them. The bill is calculated from explicit billing settings only, and battery wear is costed for both schedules. It can also simulate grid outages and solar shortfalls: it splits demand into critical and flexible load, serves critical load first (proven by lexicographic optimization), and reports exactly how much energy goes unserved. Five deterministic presets (A-E) demonstrate this. The frontend is still only the connection-status shell; there is no dashboard, forecasting or AI assistant yet. See [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md).
+**Development status: Phase 4.1 - Resilience Center (frontend) on the Phase 3.2 resilience engine.** The backend can simulate a 24-hour campus scenario, compute a rule-based baseline and a mixed-integer linear optimization (SciPy/HiGHS), and compare them. The bill is calculated from explicit billing settings only, and battery wear is costed for both schedules. It can also simulate grid outages and solar shortfalls: it splits demand into critical and flexible load, serves critical load first (proven by lexicographic optimization), and reports exactly how much energy goes unserved. Five deterministic presets (A-E) demonstrate this. **Phase 4.0** adds the frontend foundation: the application shell, routing, design system and typed API client, and a Command Center that shows the real scenario and runs a real optimization on request. **Phase 4.1** adds the Resilience Center (`/resilience`): the five presets with their measured outcomes, hourly load service, battery and grid response, a baseline-versus-optimized comparison, and the solver's priority stages checked against physical limits. The Digital Twin, Optimization Studio and Analytics are designed but not built yet, and there is no forecasting or AI assistant. See [backend/docs/OPTIMIZATION.md](backend/docs/OPTIMIZATION.md).
 
 ## Description
 
@@ -25,11 +25,11 @@ Buildings pay for energy at varying prices and are often billed for their peak d
 
 ## Technology stack
 
-- Frontend (installed): React, TypeScript, Vite, Tailwind CSS
-- Backend (installed): Python 3.12, FastAPI, Uvicorn, Pydantic Settings, uv
-- Testing (installed): pytest, httpx
-- Optimization: SciPy is installed for future use; no optimizer is implemented yet
-- AI: LLM provider (planned, to be selected)
+- Frontend: React 19, TypeScript 7 (strict), Vite 8, Tailwind CSS 4, React Router 7, TanStack Query 5, Recharts 3, Lucide icons, self-hosted Inter and JetBrains Mono
+- Backend: Python 3.12, FastAPI, Uvicorn, Pydantic Settings, uv
+- Optimization: SciPy `milp` with the HiGHS solver (mixed-integer linear programming)
+- Testing: pytest and httpx (backend); Vitest and React Testing Library (frontend)
+- AI: LLM provider (planned, to be selected; nothing is connected yet)
 - Deployment: Vultr Compute
 - Source control: Git and GitHub
 
@@ -47,9 +47,15 @@ Buildings pay for energy at varying prices and are often billed for their peak d
 ```
 GridWIse/
   backend/    FastAPI app (uv-managed, Python 3.12)
-    app/      main.py, config.py, routers/
+    app/      models/, services/ (optimizer, baseline, validation, presets), routers/
+    docs/     OPTIMIZATION.md
     tests/    pytest tests
   frontend/   React + TypeScript + Vite + Tailwind CSS
+    src/app/        shell, routes, navigation, query client
+    src/api/        API client, error normalization, query hooks, generated types
+    src/design/     design system components
+    src/domain/     formatters, energy colour palette, chart series
+    src/features/   one folder per workspace (command-center, twin, studio, resilience, analytics)
 ```
 
 ## Prerequisites
@@ -89,7 +95,7 @@ cd C:\Users\phata\projects\GridWIse\frontend
 npm run dev
 ```
 
-The page shows a "Backend: Connected" badge when `GET /api/health` succeeds, and a clear error message when it does not.
+The sidebar shows "Backend online" when `GET /api/health` succeeds (checked every 30 seconds) and "Backend offline" when it does not. Start the backend first: the frontend never shows invented data when it is unreachable.
 
 ## API
 
@@ -163,8 +169,28 @@ cd C:\Users\phata\projects\GridWIse\backend
 uv run pytest
 
 cd C:\Users\phata\projects\GridWIse\frontend
-npm run build
+npm test            # Vitest + React Testing Library
+npm run lint        # oxlint
+npm run typecheck   # tsc -b (strict)
+npm run build       # type-check + production bundle
 ```
+
+## Frontend
+
+The frontend has five workspaces: Command Center (`/`), Digital Twin (`/twin`), Optimization Studio (`/studio`), Resilience Center (`/resilience`) and Analytics (`/analytics`). The Copilot is reserved in the navigation but marked as planned, because no AI assistant is connected. Each workspace is code-split, and the chart library loads only with the first chart.
+
+The Resilience Center keeps its state in the URL (`/resilience?preset=extended_grid_failure&view=baseline&hour=19`), so any view can be shared. It runs all five presets once to show each one's measured outcome; results are cached because the backend is deterministic.
+
+**API types are generated from the backend, not written by hand.** With the backend running, regenerate them after any backend model change:
+
+```powershell
+cd C:\Users\phata\projects\GridWIse\frontend
+npm run gen:api
+```
+
+This writes `src/api/schema.gen.ts` (response types: fields with backend defaults are always present) and `src/api/schema.request.gen.ts` (request types: those fields are optional). `openapi-typescript` requires TypeScript 5 and cannot be installed next to the project's TypeScript 7, so the script runs it through `npx` with a pinned TypeScript 5 in an isolated cache. The generator is not a project dependency, and the generated files are committed.
+
+**Low-memory machines.** Vitest runs in a single worker (`vite.config.ts`). Starting a worker per CPU core exhausted memory on the development machine.
 
 ## Configuration
 

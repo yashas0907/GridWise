@@ -1,0 +1,200 @@
+/**
+ * TEST FIXTURE ONLY: a small, internally consistent resilience run (never used by the app).
+ *
+ * Every hour: 200 kW building demand = 70 kW critical + 130 kW flexible, 120 kWh EV need
+ * (40 kW, hours 8-10). Outage hours 18-20 ("outage" mode). The battery delivers 250 kWh in
+ * the outage in both schedules:
+ *   baseline  100, 100, 50 kW -> critical unserved 20 kWh (hour 20), flexible unserved 330 kWh
+ *   optimized  90,  90, 70 kW -> critical unserved 0,               flexible unserved 350 kWh
+ * so both serve the same total energy; the optimizer moves the shortfall to flexible load.
+ */
+import type { OptimizationRunResponse, PresetSummary } from '../api/types'
+import { testScenario } from './fixtures'
+
+const HOURS = Array.from({ length: 24 }, (_, h) => h)
+const OUTAGE = new Set([18, 19, 20])
+
+export const resiliencePresets: PresetSummary[] = [
+  {
+    id: 'normal_day',
+    name: 'A - Normal test day',
+    description: 'Test: grid available all day.',
+    outage_hours: [],
+    solar_multiplier_hours: [],
+    solar_multiplier: 1,
+  },
+  {
+    id: 'evening_grid_failure',
+    name: 'B - Evening test outage',
+    description: 'Test: outage 18:00-21:00.',
+    outage_hours: [18, 19, 20],
+    solar_multiplier_hours: [],
+    solar_multiplier: 1,
+  },
+  {
+    id: 'extended_grid_failure',
+    name: 'C - Extended test outage',
+    description: 'Test: outage with reduced solar.',
+    outage_hours: [18, 19, 20],
+    solar_multiplier_hours: [10, 11, 12],
+    solar_multiplier: 0.7,
+  },
+]
+
+function schedule(discharge: Record<number, number>, outage: boolean, finalRecharge: boolean) {
+  const solar = testScenario.solar_generation_kw
+  const crit = HOURS.map(() => 70)
+  const flex = HOURS.map(() => 130)
+  const critServed = [...crit]
+  const flexServed = [...flex]
+  const dis = HOURS.map((h) => (outage ? discharge[h] ?? 0 : 0))
+  const charge = HOURS.map((h) => (finalRecharge && outage && h >= 21 ? 250 / 3 : 0))
+  const ev = HOURS.map((h) => (h >= 8 && h <= 10 ? 40 : 0))
+  if (outage) {
+    for (const h of OUTAGE) {
+      const supply = dis[h] + solar[h]
+      critServed[h] = Math.min(70, supply)
+      flexServed[h] = Math.max(0, supply - critServed[h])
+    }
+  }
+  let soc = 250
+  const socs = HOURS.map((h) => {
+    soc = soc - dis[h] + charge[h]
+    return soc
+  })
+  return {
+    grid_import_kw: HOURS.map((h) =>
+      outage && OUTAGE.has(h) ? 0 : critServed[h] + flexServed[h] + ev[h] + charge[h] - solar[h],
+    ),
+    solar_used_kw: [...solar],
+    solar_curtailed_kw: HOURS.map(() => 0),
+    battery_charge_kw: charge,
+    battery_discharge_kw: dis,
+    battery_soc_kwh: socs,
+    ev_charge_kw: ev,
+    critical_served_kw: critServed,
+    flexible_served_kw: flexServed,
+    critical_unserved_kw: HOURS.map((h) => crit[h] - critServed[h]),
+    flexible_unserved_kw: HOURS.map((h) => flex[h] - flexServed[h]),
+    ev_unserved_kwh: 0,
+    terminal_soc_shortfall_kwh: finalRecharge || !outage ? 0 : 250,
+  }
+}
+
+const cmp = (baseline: number, optimized: number, lowerIsBetter = true) => ({
+  baseline,
+  optimized,
+  absolute_change: optimized - baseline,
+  improvement_percent:
+    baseline === 0 ? null : ((lowerIsBetter ? baseline - optimized : optimized - baseline) / Math.abs(baseline)) * 100,
+  verdict:
+    Math.abs(optimized - baseline) < 1e-9 ? 'unchanged' : (optimized < baseline) === lowerIsBetter ? 'improved' : 'worsened',
+})
+
+function metrics(criticalUnserved: number, flexibleUnserved: number, finalSoc: number, shortfall: number, outage: boolean) {
+  const lossHours = criticalUnserved > 0 ? 1 : 0
+  const status = criticalUnserved > 0 ? 'critical_load_at_risk' : flexibleUnserved > 0 ? 'critical_load_protected' : 'fully_served'
+  return {
+    resilience_status: status,
+    unserved_critical_energy_kwh: criticalUnserved,
+    unserved_flexible_energy_kwh: flexibleUnserved,
+    ev_unserved_energy_kwh: 0,
+    total_unserved_energy_kwh: criticalUnserved + flexibleUnserved,
+    critical_load_served_percentage: (100 * (1680 - criticalUnserved)) / 1680,
+    flexible_load_served_percentage: (100 * (3120 - flexibleUnserved)) / 3120,
+    total_load_served_percentage: (100 * (4920 - criticalUnserved - flexibleUnserved)) / 4920,
+    critical_load_reliability: (24 - lossHours) / 24,
+    critical_loss_of_load_hours: lossHours,
+    battery_energy_delivered_kwh: outage ? 250 : 0,
+    battery_energy_delivered_during_outages_kwh: outage ? 250 : 0,
+    solar_energy_used_during_outages_kwh: 0,
+    battery_final_soc_kwh: finalSoc,
+    terminal_soc_shortfall_kwh: shortfall,
+    unserved_energy_penalty_inr: 200 * criticalUnserved + 20 * flexibleUnserved,
+  }
+}
+
+/** "outage": the scenario described above. "normal": the same campus with the grid up all day. */
+export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): OptimizationRunResponse {
+  const outage = mode === 'outage'
+  const baseline = schedule({ 18: 100, 19: 100, 20: 50 }, outage, false)
+  const optimized = schedule({ 18: 90, 19: 90, 20: 70 }, outage, true)
+  const b = outage ? metrics(20, 330, 0, 250, true) : metrics(0, 0, 250, 0, false)
+  const o = outage ? metrics(0, 350, 250, 0, true) : metrics(0, 0, 250, 0, false)
+  const scenario = {
+    ...testScenario,
+    name: outage ? 'B - Evening test outage' : 'A - Normal test day',
+    battery: { ...testScenario.battery, min_soc_fraction: 0, initial_soc_fraction: 0.5 },
+    grid: { ...testScenario.grid, availability: HOURS.map((h) => !(outage && OUTAGE.has(h))) },
+    resilience: { ...testScenario.resilience, allow_load_shedding: true },
+  }
+  return {
+    scenario_name: scenario.name,
+    scenario,
+    baseline_schedule: baseline,
+    optimized_schedule: optimized,
+    baseline_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: 30_000 },
+    optimized_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: outage ? 30_500 : 29_000 },
+    improvement: {
+      unserved_critical_energy_kwh: cmp(b.unserved_critical_energy_kwh, o.unserved_critical_energy_kwh),
+      unserved_flexible_energy_kwh: cmp(b.unserved_flexible_energy_kwh, o.unserved_flexible_energy_kwh),
+      ev_unserved_energy_kwh: cmp(0, 0),
+      total_operating_cost_inr: cmp(30_000, outage ? 30_500 : 29_000),
+      unserved_energy_penalty_inr: cmp(b.unserved_energy_penalty_inr, o.unserved_energy_penalty_inr),
+    },
+    resilience: {
+      scenario: {
+        load_shedding_allowed: true,
+        outage_hours: outage ? 3 : 0,
+        grid_available_hours: outage ? 21 : 24,
+        outage_hour_indices: outage ? [18, 19, 20] : [],
+        solar_generation_forecast_kwh: 1200,
+        solar_generation_available_kwh: 1200,
+        critical_load_fraction: 0.35,
+        critical_demand_kwh: 1680,
+        flexible_demand_kwh: 3120,
+        ev_required_energy_kwh: 120,
+        total_load_kwh: 4920,
+      },
+      baseline: b,
+      optimized: o,
+    },
+    validation: { optimized_schedule_valid: true, baseline_valid: true, baseline_violations: [], tolerance: 1e-5, checks: ['x'] },
+    solver: {
+      status: 'optimal',
+      proven_optimal: true,
+      method: 'lexicographic',
+      message: 'Optimal',
+      objective_value: 31_000,
+      mip_gap: 0,
+      solve_time_ms: 120,
+      num_variables: 220,
+      num_binary_variables: 24,
+      num_constraints: 125,
+      terminal_soc_floor_kwh: 250,
+      priority_stages: [
+        { name: 'critical_load', status: 'optimal', objective_value: 0, solve_time_ms: 30 },
+        { name: 'non_critical_load', status: 'optimal', objective_value: outage ? 350 : 0, solve_time_ms: 30 },
+        { name: 'end_of_day_battery', status: 'optimal', objective_value: 0, solve_time_ms: 30 },
+        { name: 'economic', status: 'optimal', objective_value: 31_000, solve_time_ms: 30 },
+      ],
+    },
+    assumptions: [
+      {
+        name: 'unserved_critical_penalty_inr_per_kwh',
+        value: 200,
+        unit: 'INR per kWh of critical load not served',
+        kind: 'resilience_assumption',
+        description: 'Test: not a market price.',
+      },
+      {
+        name: 'perfect_foresight',
+        value: null,
+        unit: '-',
+        kind: 'resilience_assumption',
+        description: 'Test foresight text: the optimizer knows the outage in advance.',
+      },
+    ],
+    warnings: outage ? ['Test warning: flexible demand is curtailed.'] : [],
+  } as unknown as OptimizationRunResponse
+}
