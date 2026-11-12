@@ -40,8 +40,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortLabel: 'Studio',
     path: '/studio',
     icon: SlidersHorizontal,
-    summary: 'Change the scenario and the optimizer’s priorities, then compare the schedules.',
-    planned: true,
+    summary: 'Build a scenario, run the optimizer on it, and compare the result with the baseline and its base scenario.',
   },
   {
     label: 'Resilience Center',

@@ -10,7 +10,8 @@ import { outcomeSentence } from '../resilience/model'
 interface ResilienceSnapshotProps {
   run: OptimizationRunResponse
   preset: PresetSummary | undefined
-  search: string
+  /** The shared query string for the Resilience Center link; null when it cannot show this run. */
+  search: string | null
 }
 
 /** The selected scenario's load-service result, from the same run the rest of the page shows. */
@@ -67,6 +68,7 @@ export function ResilienceSnapshot({ run, preset, search }: ResilienceSnapshotPr
         <DisruptionTimeline scenario={run.scenario} />
       </div>
 
+      {search !== null && (
       <div className="mt-auto pt-4">
         <Link
           to={`/resilience${search}`}
@@ -76,6 +78,7 @@ export function ResilienceSnapshot({ run, preset, search }: ResilienceSnapshotPr
           <ArrowUpRight aria-hidden size={14} />
         </Link>
       </div>
+      )}
     </Panel>
   )
 }

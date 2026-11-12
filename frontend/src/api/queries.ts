@@ -62,12 +62,13 @@ export function usePresetScenario(id: PresetId | null) {
 
 /**
  * Runs (or reads from cache) one optimization. The backend is deterministic, so a result
- * for an identical request never goes stale. Pass null to wait without running.
+ * for an identical request never goes stale. Pass null to wait without running. The timeout
+ * is not part of the cache key: it changes how long one call may take, not its result.
  */
-export function useRun(request: OptimizationRunRequest | null) {
+export function useRun(request: OptimizationRunRequest | null, options: { timeoutMs?: number } = {}) {
   return useQuery({
     queryKey: queryKeys.run(request ?? {}),
-    queryFn: ({ signal }) => api.run(request as OptimizationRunRequest, signal),
+    queryFn: ({ signal }) => api.run(request as OptimizationRunRequest, signal, options.timeoutMs),
     enabled: request !== null,
     staleTime: FOREVER,
     gcTime: 15 * 60_000,

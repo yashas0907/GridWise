@@ -48,6 +48,8 @@ const STRIP_COLUMNS = {
   4: 'sm:grid-cols-2 xl:grid-cols-4',
   // Five tiles: give the first one two columns below xl so no row has an empty cell.
   5: 'sm:grid-cols-2 xl:grid-cols-5',
+  // Five tiles in a narrow pane: two columns from sm, the first tile spanning both.
+  pane: 'sm:grid-cols-2',
   6: 'sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6',
 } as const
 

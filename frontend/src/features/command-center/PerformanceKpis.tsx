@@ -7,18 +7,20 @@ import { performanceKpis } from '../../domain/performance'
  * come from the backend's verdicts; battery cycles get none, because more cycling is neither
  * good nor bad in itself.
  */
-export function PerformanceKpis({ run }: { run: OptimizationRunResponse }) {
+export function PerformanceKpis({ run, layout = 'page' }: { run: OptimizationRunResponse; layout?: 'page' | 'pane' }) {
   const kpis = performanceKpis(run)
+  // A baseline that breaks a constraint is not a fair reference: say so on every comparison.
+  const invalidReference = !run.baseline_feasible
   return (
     <section aria-label="Energy performance indicators">
-      <KpiStrip columns={5}>
+      <KpiStrip columns={layout === 'pane' ? 'pane' : 5}>
         {kpis.map((kpi, index) => (
           <KpiTile
             key={kpi.key}
             label={kpi.label}
             value={kpi.value}
             unit={kpi.unit}
-            className={cn(index === 0 && 'sm:col-span-2 xl:col-span-1')}
+            className={cn(index === 0 && (layout === 'pane' ? 'sm:col-span-2' : 'sm:col-span-2 xl:col-span-1'))}
             delta={
               kpi.comparison ? (
                 <DeltaBadge comparison={kpi.comparison} display={kpi.display} formatAbsolute={kpi.formatAbsolute} />
@@ -30,6 +32,9 @@ export function PerformanceKpis({ run }: { run: OptimizationRunResponse }) {
             caption={
               <>
                 <span className="block tabular">Baseline {kpi.baseline ?? '—'}</span>
+                {invalidReference && (
+                  <span className="mt-1.5 block text-warning">Against an infeasible baseline: not a saving.</span>
+                )}
                 {kpi.note && (
                   <span className={cn('mt-1.5 block leading-relaxed', kpi.note.tone === 'caution' ? 'text-warning' : 'text-fg-subtle')}>
                     {kpi.note.text}

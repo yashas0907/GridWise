@@ -8,6 +8,17 @@ export const SCHEDULE_VIEWS = [
   { value: 'baseline', label: 'Baseline' },
 ] as const satisfies ReadonlyArray<{ value: ScheduleView; label: string }>
 
+/** ?view: anything other than "baseline" reads as the optimized schedule. */
+export function readView(params: URLSearchParams): ScheduleView {
+  return params.get('view') === 'baseline' ? 'baseline' : 'optimized'
+}
+
+/** ?hour: an integer 0-23, or the fallback when missing or invalid. */
+export function readHour(params: URLSearchParams, fallback: number): number {
+  const hour = Number(params.get('hour'))
+  return params.has('hour') && Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : fallback
+}
+
 /**
  * The scenario context the Command Center, Digital Twin and Resilience Center keep in the
  * URL: `?preset=evening_grid_failure&view=baseline&hour=19`. The same address opens the same
@@ -22,13 +33,10 @@ export function useScenarioParams(presets: PresetSummary[] | undefined, defaultP
     presets === undefined
       ? null
       : (known.find((id) => id === requested) ?? known.find((id) => id === defaultPreset) ?? known[0] ?? null)
-  const view: ScheduleView = params.get('view') === 'baseline' ? 'baseline' : 'optimized'
-  const hourParam = Number(params.get('hour'))
+  const view = readView(params)
   const summary = presets?.find((preset) => preset.id === presetId)
   // Without an hour in the URL, open on the first outage hour, or midday when there is none.
-  const defaultHour = summary?.outage_hours[0] ?? 12
-  const hour =
-    params.has('hour') && Number.isInteger(hourParam) && hourParam >= 0 && hourParam <= 23 ? hourParam : defaultHour
+  const hour = readHour(params, summary?.outage_hours[0] ?? 12)
 
   function update(changes: Record<string, string | null>, replace: boolean) {
     setParams(

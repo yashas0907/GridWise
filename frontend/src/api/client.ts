@@ -100,6 +100,7 @@ export const api = {
   presets: (signal?: AbortSignal) => request<PresetSummary[]>('/api/energy/presets', { signal }),
   preset: (id: PresetId, signal?: AbortSignal) =>
     request<CampusScenario>(`/api/energy/presets/${encodeURIComponent(id)}`, { signal }),
-  run: (body: OptimizationRunRequest, signal?: AbortSignal) =>
-    request<OptimizationRunResponse>('/api/optimization/run', { method: 'POST', body, signal }),
+  /** `timeoutMs` overrides the global timeout for one call (the Studio allows longer solves). */
+  run: (body: OptimizationRunRequest, signal?: AbortSignal, timeoutMs?: number) =>
+    request<OptimizationRunResponse>('/api/optimization/run', { method: 'POST', body, signal, timeoutMs }),
 }

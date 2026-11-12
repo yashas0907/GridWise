@@ -16,8 +16,14 @@ interface TwinHeroProps {
   view: ScheduleView
   hour: number
   setHour: (hour: number) => void
-  /** The shared ?preset&view&hour query string, so the full twin opens on the same moment. */
-  search: string
+  /**
+   * The shared ?preset&view&hour query string, so the full twin opens on the same moment.
+   * null for a result /twin cannot show (an Optimization Studio run): no link, and nodes are
+   * not selectable.
+   */
+  search: string | null
+  /** Names the scenario on screen, e.g. "Studio: based on A - Normal campus day". */
+  scenarioLabel?: string
 }
 
 /**
@@ -25,7 +31,7 @@ interface TwinHeroProps {
  * playback as /twin, for the selected preset, schedule and hour. Selecting a node opens the full
  * twin on that node.
  */
-export function TwinHero({ run, view, hour, setHour, search }: TwinHeroProps) {
+export function TwinHero({ run, view, hour, setHour, search, scenarioLabel }: TwinHeroProps) {
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY)
   const reducedMotion = useReducedMotion()
   const navigate = useNavigate()
@@ -42,19 +48,22 @@ export function TwinHero({ run, view, hour, setHour, search }: TwinHeroProps) {
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold text-fg">Campus energy flows</h2>
           <p className="mt-1 max-w-prose text-sm text-fg-muted">
-            {formatHourRange(hour)} of the {view} schedule, as simulated by the optimizer. Not live telemetry. Select any part of the campus
-            to open it in the Digital Twin.
+            {formatHourRange(hour)} of the {view} schedule{scenarioLabel ? ` for “${scenarioLabel}”` : ''}, as simulated by the optimizer. Not
+            live telemetry.
+            {search !== null && ' Select any part of the campus to open it in the Digital Twin.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!data.gridAvailable && <StatusPill tone="critical">Grid outage this hour</StatusPill>}
-          <Link
-            to={`/twin${search}`}
-            className="inline-flex items-center gap-1.5 rounded-control border border-cyan/50 px-2.5 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-cyan/10"
-          >
-            Open in Digital Twin
-            <ArrowUpRight aria-hidden size={14} />
-          </Link>
+          {search !== null && (
+            <Link
+              to={`/twin${search}`}
+              className="inline-flex items-center gap-1.5 rounded-control border border-cyan/50 px-2.5 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-cyan/10"
+            >
+              Open in Digital Twin
+              <ArrowUpRight aria-hidden size={14} />
+            </Link>
+          )}
         </div>
       </header>
       <div className="px-5 pt-3">
@@ -67,7 +76,9 @@ export function TwinHero({ run, view, hour, setHour, search }: TwinHeroProps) {
           maxKw={maxKw}
           animate={!reducedMotion}
           selected={null}
-          onSelect={(id) => navigate(`/twin${search}${search ? '&' : '?'}node=${id}`)}
+          onSelect={(id) => {
+            if (search !== null) navigate(`/twin${search}${search ? '&' : '?'}node=${id}`)
+          }}
         />
       </div>
       <div className="border-t border-line px-5 py-4">

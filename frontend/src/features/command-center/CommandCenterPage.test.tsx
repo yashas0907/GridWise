@@ -274,7 +274,7 @@ describe('optimization summary', () => {
 })
 
 describe('workspace navigation', () => {
-  it('links every workspace, carries the context into the Twin and Resilience Center, and marks planned ones', async () => {
+  it('links every workspace, carries the context into the Twin and Resilience Center, and marks Analytics as planned', async () => {
     backend()
     renderAt('/?preset=evening_grid_failure&view=baseline&hour=19')
     await dashboard()
@@ -284,7 +284,7 @@ describe('workspace navigation', () => {
     expect(link(/^Digital Twin/).getAttribute('href')).toBe('/twin?preset=evening_grid_failure&view=baseline&hour=19')
     expect(link(/^Resilience Center/).getAttribute('href')).toBe('/resilience?preset=evening_grid_failure&view=baseline&hour=19')
     expect(link(/^Optimization Studio/).getAttribute('href')).toBe('/studio')
-    expect(within(link(/^Optimization Studio/)).getByText('Planned')).toBeTruthy()
+    expect(within(link(/^Optimization Studio/)).queryByText('Planned')).toBeNull()
     expect(within(link(/^Analytics/)).getByText('Planned')).toBeTruthy()
     expect(within(link(/^Digital Twin/)).queryByText('Planned')).toBeNull()
   })

@@ -142,6 +142,7 @@ export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): Optimiz
   return {
     scenario_name: scenario.name,
     scenario,
+    weights: { energy_cost_weight: 1, demand_charge_weight: 1, carbon_price_inr_per_kg: 2 },
     baseline_schedule: baseline,
     optimized_schedule: optimized,
     baseline_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: 30_000, ...economics.baseline },

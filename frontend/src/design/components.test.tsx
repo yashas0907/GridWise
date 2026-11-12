@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { useState } from 'react'
@@ -12,10 +12,13 @@ import {
   isNegligibleChange,
   ErrorPanel,
   HourScrubber,
+  HourSelector,
   KpiTile,
   ResilienceStatusPill,
   SegmentedControl,
+  SliderField,
   SolverStatusPill,
+  Switch,
 } from '.'
 
 describe('DeltaBadge', () => {
@@ -231,5 +234,90 @@ describe('design tokens', () => {
       const match = new RegExp(`${ENERGY_TOKENS[key]}:\\s*(#[0-9a-fA-F]{6})`).exec(css)
       expect(match?.[1]?.toLowerCase(), key).toBe(ENERGY_COLORS[key])
     }
+  })
+})
+
+describe('SliderField', () => {
+  function setup(value = 800) {
+    const onChange = vi.fn()
+    render(
+      <SliderField label="Battery capacity" value={value} baseValue={800} onChange={onChange} min={50} max={3200} step={50} unit="kWh" description="Energy the battery can hold." />,
+    )
+    return onChange
+  }
+
+  it('pairs a labelled number field with a slider, both describing the value', () => {
+    setup()
+    const field = screen.getByLabelText('Battery capacity') as HTMLInputElement
+    expect(field.value).toBe('800')
+    expect(screen.getByRole('slider', { name: 'Battery capacity slider' }).getAttribute('aria-valuetext')).toBe('800 kWh')
+    expect(field.getAttribute('aria-describedby')).toBeTruthy()
+    expect(screen.queryByText('Changed')).toBeNull()
+  })
+
+  it('clamps typed values to the range and rounds them to the step on Enter or blur', () => {
+    const onChange = setup()
+    const field = screen.getByLabelText('Battery capacity')
+    fireEvent.change(field, { target: { value: '99999' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    expect(onChange).toHaveBeenLastCalledWith(3200)
+    fireEvent.change(field, { target: { value: '1234' } })
+    fireEvent.blur(field)
+    expect(onChange).toHaveBeenLastCalledWith(1250)
+    onChange.mockClear()
+    fireEvent.change(field, { target: { value: 'abc' } })
+    fireEvent.blur(field)
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('marks a value that differs from the base and resets it', () => {
+    const onChange = setup(1200)
+    expect(screen.getByText('Changed')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Battery capacity to 800 kWh' }))
+    expect(onChange).toHaveBeenCalledWith(800)
+  })
+
+  it('shows an error as an alert and marks the field invalid', () => {
+    render(<SliderField label="Grid limit" value={100} onChange={() => {}} min={100} max={1500} step={10} error="Too low." />)
+    expect(screen.getByRole('alert').textContent).toBe('Too low.')
+    expect(screen.getByLabelText('Grid limit').getAttribute('aria-invalid')).toBe('true')
+  })
+})
+
+describe('Switch', () => {
+  it('is a labelled switch that toggles and shows a change from the base', () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<Switch label="Allow load shedding" checked={false} baseValue={false} onChange={onChange} />)
+    const control = screen.getByRole('switch', { name: 'Allow load shedding' })
+    expect(control.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(control)
+    expect(onChange).toHaveBeenCalledWith(true)
+    rerender(<Switch label="Allow load shedding" checked baseValue={false} onChange={onChange} onText="Allowed" offText="Not allowed" />)
+    expect(screen.getByText('Changed')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Allow load shedding to Not allowed' }))
+    expect(onChange).toHaveBeenLastCalledWith(false)
+  })
+})
+
+describe('HourSelector', () => {
+  it('offers 24 labelled toggles with one tab stop and arrow-key movement', () => {
+    const onChange = vi.fn()
+    render(<HourSelector label="Grid outage hours" value={[18, 19]} baseValue={[]} onChange={onChange} selectedMeaning="grid outage" />)
+    const group = screen.getByRole('group', { name: 'Grid outage hours' })
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons).toHaveLength(24)
+    expect(buttons.filter((b) => b.getAttribute('tabindex') === '0')).toHaveLength(1)
+    const focused = within(group).getByRole('button', { name: '18:00–19:00, grid outage' })
+    expect(focused.getAttribute('tabindex')).toBe('0')
+    focused.focus()
+    fireEvent.keyDown(focused, { key: 'ArrowRight' })
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('19:00–20:00, grid outage')
+    fireEvent.keyDown(document.activeElement as Element, { key: 'End' })
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('23:00–24:00')
+    fireEvent.click(document.activeElement as Element)
+    expect(onChange).toHaveBeenCalledWith([18, 19, 23])
+    expect(screen.getByText('18:00–20:00')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Grid outage hours to none' }))
+    expect(onChange).toHaveBeenLastCalledWith([])
   })
 })
