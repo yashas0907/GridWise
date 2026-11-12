@@ -148,7 +148,7 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
         </div>
         <details className="mt-3">
           <summary className="cursor-pointer text-sm text-cyan hover:underline">Show energy charge by hour as a table</summary>
-          <div className="mt-2 max-w-full overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Energy charge by hour, scrollable" className="mt-2 max-w-full overflow-x-auto">
             <table className="w-full min-w-[560px] text-xs" aria-label="Energy charge by hour, both schedules">
               <thead className="text-fg-subtle">
                 <tr>
@@ -179,24 +179,26 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
       </Panel>
 
       <Panel title="Not billed costs" description="Optimizer objective information. These numbers steer the optimizer; they are never part of any bill.">
-        <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           {SCHEDULES.map((schedule) => {
             const m = schedule === 'optimized' ? run.optimized_metrics : run.baseline_metrics
             return (
               <div key={schedule} className="rounded-control border border-line p-3">
-                <p className="text-xs font-medium text-fg-subtle">{LABEL[schedule]}</p>
-                <div className="mt-1 flex justify-between gap-3">
-                  <dt className="text-fg-muted">Carbon penalty (objective only)</dt>
-                  <dd className="text-fg tabular">{formatInr(m.carbon_penalty_inr)}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-fg-muted">Objective value</dt>
-                  <dd className="text-fg tabular">{formatInr(m.objective_value_inr)}</dd>
-                </div>
+                <h3 className="text-xs font-medium text-fg-subtle">{LABEL[schedule]}</h3>
+                <dl>
+                  <div className="mt-1 flex justify-between gap-3">
+                    <dt className="text-fg-muted">Carbon penalty (objective only)</dt>
+                    <dd className="text-fg tabular">{formatInr(m.carbon_penalty_inr)}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-fg-muted">Objective value</dt>
+                    <dd className="text-fg tabular">{formatInr(m.objective_value_inr)}</dd>
+                  </div>
+                </dl>
               </div>
             )
           })}
-        </dl>
+        </div>
       </Panel>
     </div>
   )

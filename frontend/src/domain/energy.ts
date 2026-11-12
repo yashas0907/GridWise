@@ -29,7 +29,7 @@ export const ENERGY_TOKENS: Record<EnergyKey, string> = {
 
 /** Chart chrome colours (axes, grid lines, tooltips). */
 export const CHART_COLORS = {
-  axis: '#64748b',
+  axis: '#8090a6',
   gridLine: 'rgba(148, 163, 184, 0.10)',
   cursor: 'rgba(34, 211, 238, 0.35)',
   /** The selected hour: brand cyan (interaction), not an energy series. */

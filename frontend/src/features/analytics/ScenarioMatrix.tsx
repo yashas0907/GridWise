@@ -148,7 +148,7 @@ export function ScenarioMatrix({ entries, selected, onSelect }: { entries: Prese
       </p>
 
       {wide ? (
-        <div className="max-w-full overflow-x-auto rounded-panel border border-line print:overflow-visible">
+        <div tabIndex={0} role="region" aria-label="Five presets comparison, scrollable" className="max-w-full overflow-x-auto rounded-panel border border-line print:overflow-visible">
           <table className="analytics-matrix w-full min-w-[1080px] text-sm print:min-w-0 print:text-[9.5px]" aria-label="Five presets, baseline and optimized">
             <thead className="bg-surface-800 text-xs text-fg-subtle">
               <tr>

@@ -70,7 +70,7 @@ export function CarbonAnalysis({ run, view, hour, onHour }: { run: OptimizationR
         </div>
         <details className="mt-3">
           <summary className="cursor-pointer text-sm text-cyan hover:underline">Show emissions by hour as a table</summary>
-          <div className="mt-2 max-w-full overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Emissions by hour, scrollable" className="mt-2 max-w-full overflow-x-auto">
             <table className="w-full min-w-[520px] text-xs" aria-label="Emissions by hour, both schedules">
               <thead className="text-fg-subtle">
                 <tr>

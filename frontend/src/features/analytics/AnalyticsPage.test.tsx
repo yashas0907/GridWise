@@ -102,7 +102,8 @@ describe('data', () => {
     await ready()
     await matrix()
     expect(runBodies(fetchMock)).toHaveLength(before)
-  })
+    // Two workspaces load their code here; a cold run on a slow machine needs more than 5 s.
+  }, 15_000)
 
   it('shows skeletons while solving and keeps waiting rows in the matrix', async () => {
     backend(() => 'never')

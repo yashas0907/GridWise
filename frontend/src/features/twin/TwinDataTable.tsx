@@ -27,7 +27,7 @@ export function TwinDataTable({ run, view, hour, onSelectHour }: { run: Optimiza
   const rows = Array.from({ length: 24 }, (_, h) => twinHour(run, view, h))
   const n = (value: number | null) => formatNumber(value)
   return (
-    <div className="max-w-full overflow-x-auto rounded-control border border-line">
+    <div tabIndex={0} role="region" aria-label="Hourly energy flows table, scrollable" className="max-w-full overflow-x-auto rounded-control border border-line">
       <table className="min-w-[960px] w-full text-xs" aria-label={`Hourly energy flows, ${view} schedule (kW unless stated)`}>
         <thead className="bg-surface-800 text-fg-subtle">
           <tr>

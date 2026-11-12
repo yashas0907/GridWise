@@ -68,10 +68,9 @@ export function TwinStatusStrip({ data, live }: { data: TwinHour; live: boolean 
           </dd>
           <dd
             className={cn(
-              'mt-0.5 truncate text-[11px] tabular',
+              'mt-0.5 text-[11px] leading-snug tabular [overflow-wrap:anywhere]',
               tile.tone === 'danger' ? 'text-danger' : tile.tone === 'warning' ? 'text-warning' : 'text-fg-subtle',
             )}
-            title={tile.caption}
           >
             {tile.caption}
           </dd>

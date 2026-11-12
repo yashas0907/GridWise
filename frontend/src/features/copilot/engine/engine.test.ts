@@ -308,6 +308,33 @@ describe('What-if questions', () => {
     expect(overrides.outageHours).toEqual(outage)
   })
 
+  it('uses the amount typed in the question, including a percentage at the end of the sentence', () => {
+    expect(parseQuestion('What if solar is reduced by 40%?').amount).toEqual({ value: 40, unit: '%', direction: 'down' })
+    expect(parseQuestion('What if the battery is 1,200 kWh?').amount).toMatchObject({ value: 1200, unit: 'kWh' })
+    expect(parseQuestion('What if the grid limit is 300 kW').amount).toMatchObject({ value: 300, unit: 'kW' })
+    const a = answerQuestion('What if solar is reduced by 40%?', { run: live.normal_day, context: presetContext('normal_day') })
+    const link = a.links.find((l) => l.to.startsWith('/studio'))!
+    expect(link.label).toBe('Try solar at 60% of its forecast in the Studio')
+    const c = new URL(link.to, 'http://x').searchParams.get('c')!
+    expect(JSON.parse(atob(c.replace(/-/g, '+').replace(/_/g, '/'))).solarScale).toBe(0.6)
+  })
+
+  it('reads the preset D comparison only from the loaded preset D response', () => {
+    // A stand-in response under preset D's id; the live preset D values were checked in the browser.
+    const presetD = { ...live.normal_day, scenario_name: 'D - Solar generation disruption' }
+    const a = answerQuestion('What if solar is reduced by 30%?', {
+      run: live.normal_day,
+      context: presetContext('normal_day'),
+      presetRuns: { normal_day: live.normal_day, solar_disruption: presetD },
+    })
+    verifyAnswer(a, live.normal_day, { normal_day: live.normal_day, solar_disruption: presetD })
+    expect(a.evidence.filter((e) => e.source === 'solar_disruption').map((e) => e.path)).toEqual([
+      'resilience.scenario.solar_generation_available_kwh',
+      'optimized_metrics.total_billed_cost_inr',
+      'optimized_metrics.carbon_emissions_kg',
+    ])
+  })
+
   it('does not compare with preset D unless its response is loaded', () => {
     const a = answerQuestion('What if solar is reduced by 40%?', { run: live.normal_day, context: presetContext('normal_day') })
     expect(a.evidence.some((e) => e.source)).toBe(false)

@@ -117,7 +117,7 @@ function DetailTable({ run }: { run: OptimizationRunResponse }) {
           : 'Baseline against optimized for the same scenario. The baseline breaks a constraint, so these differences are not savings.'
       }
     >
-      <div className="overflow-x-auto">
+      <div tabIndex={0} role="region" aria-label="Further results, scrollable" className="overflow-x-auto">
         <table className="w-full text-sm" aria-label="Further results, baseline against optimized">
           <thead>
             <tr className="text-xs text-fg-subtle">
@@ -175,7 +175,7 @@ function Impact({ result, base, baseLabel }: { result: OptimizationRunResponse; 
       ) : base.isError ? (
         <ErrorPanel error={base.error} onRetry={() => void base.refetch()} />
       ) : (
-        <div className="overflow-x-auto">
+        <div tabIndex={0} role="region" aria-label="Your scenario against the base scenario, scrollable" className="overflow-x-auto">
           <table className="w-full text-sm" aria-label="Your scenario against the base scenario, both optimized">
             <thead>
               <tr className="text-xs text-fg-subtle">

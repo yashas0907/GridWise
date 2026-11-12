@@ -93,7 +93,7 @@ function extractPreset(text: string): PresetId | undefined {
 }
 
 function extractAmount(text: string): ParsedQuestion['amount'] {
-  const match = text.match(/(\d[\d,]*(?:\.\d+)?)\s*(kwh|kw|%|percent)\b/)
+  const match = text.match(/(\d[\d,]*(?:\.\d+)?)\s*(kwh|kw|%|percent)(?![a-z])/)
   if (!match) return undefined
   const value = Number(match[1].replace(/,/g, ''))
   if (!Number.isFinite(value)) return undefined

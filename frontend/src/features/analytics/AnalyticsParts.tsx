@@ -68,7 +68,7 @@ export function PairTable({
   className?: string
 }) {
   return (
-    <div className={cn('max-w-full overflow-x-auto', className)}>
+    <div tabIndex={0} role="region" aria-label={`${caption}, scrollable`} className={cn('max-w-full overflow-x-auto', className)}>
       <table className="w-full text-sm" aria-label={caption}>
         <thead>
           <tr className="text-xs text-fg-subtle">

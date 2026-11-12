@@ -106,7 +106,7 @@ export function CopilotPage() {
               ) : (
                 <p className="text-xs text-fg-subtle">
                   To explain a custom scenario, submit it with Run optimization in the{' '}
-                  <Link to="/studio" className="text-cyan underline-offset-2 hover:underline">
+                  <Link to="/studio" className="text-cyan underline underline-offset-2">
                     Optimization Studio
                   </Link>
                   . Drafts that have not been run are never explained.

@@ -22,7 +22,7 @@ export function ComparisonTable({ run }: { run: OptimizationRunResponse }) {
   const notes = tradeOffNotes(run)
   return (
     <div className="space-y-5">
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div tabIndex={0} role="region" aria-label="Baseline against optimized, scrollable" className="-mx-1 overflow-x-auto px-1">
         <table aria-label="Baseline against optimized" className="w-full min-w-[460px] text-sm">
           <thead>
             <tr className="text-xs text-fg-subtle">

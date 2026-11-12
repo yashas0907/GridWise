@@ -22,7 +22,7 @@
   /* Text */
   --color-fg: #e6edf7;
   --color-fg-muted: #9aa8bf;
-  --color-fg-subtle: #64748b;
+  --color-fg-subtle: #8090a6;
 
   /* Brand accents: emerald = better / served / optimized, cyan = interactive / focus */
   --color-emerald: #34d399;
@@ -166,7 +166,19 @@
     break-before: auto;
   }
   .analytics-section > header {
+    break-inside: avoid;
     break-after: avoid;
+  }
+  /* Charts measure their width on screen and are not re-measured for paper. Their SVG has a
+     viewBox, so it is scaled to fit its box on the page instead of being clipped at the right
+     edge (Recharts wraps the chart in a zero-size div, which must be widened too). */
+  .recharts-responsive-container > div,
+  .recharts-wrapper {
+    width: 100% !important;
+  }
+  .recharts-wrapper > svg.recharts-surface {
+    width: 100% !important;
+    height: 100% !important;
   }
   details > summary {
     display: none;
@@ -184,6 +196,11 @@
     padding: 3px 3px !important;
     white-space: normal !important;
     overflow-wrap: anywhere;
+  }
+  /* Header words ("unserved", "shortfall") fit their column at the body size; never split them. */
+  .analytics-matrix thead th {
+    font-size: 9px !important;
+    overflow-wrap: normal;
   }
   /* Preset and schedule columns, then nine equal value columns. */
   .analytics-matrix thead th:first-child,

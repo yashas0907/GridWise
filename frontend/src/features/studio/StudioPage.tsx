@@ -195,6 +195,7 @@ export function StudioPage() {
 
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(340px,420px)_minmax(0,1fr)]">
           <div className="min-w-0">
+            <h2 className="sr-only">Scenario inputs</h2>
             {studio.base.isError ? (
               <ErrorPanel error={studio.base.error} onRetry={() => void studio.base.refetch()} />
             ) : studio.draft && studio.baseControls ? (
