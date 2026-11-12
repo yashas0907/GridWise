@@ -28,6 +28,7 @@ import { TwinMap } from './TwinMap'
 import { TwinStatusStrip } from './TwinStatusStrip'
 import { TwinTimeline } from './TwinTimeline'
 import { usePlayback } from './usePlayback'
+import { presetTarget, useRegisterCopilotContext } from '../copilot/copilotStore'
 
 /** Opens on the evening outage: solar, battery charging and an outage response in one day. */
 const DEFAULT_PRESET: PresetId = 'evening_grid_failure'
@@ -151,11 +152,14 @@ function Twin({
   )
 }
 
+const COPILOT_OWNER = Symbol('digital-twin')
+
 export function DigitalTwinPage() {
   const presets = usePresets()
   const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
   const run = useRun(presetId ? presetRunRequest(presetId) : null)
   const nav = NAV_ITEMS.find((item) => item.path === '/twin')
+  useRegisterCopilotContext(presetTarget('twin', presetId, run.data, view, hour), COPILOT_OWNER)
 
   return (
     <>

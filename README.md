@@ -29,7 +29,7 @@ Buildings pay for energy at varying prices and are often billed for their peak d
 - Backend: Python 3.12, FastAPI, Uvicorn, Pydantic Settings, uv
 - Optimization: SciPy `milp` with the HiGHS solver (mixed-integer linear programming)
 - Testing: pytest and httpx (backend); Vitest and React Testing Library (frontend)
-- AI: LLM provider (planned, to be selected; nothing is connected yet)
+- Explanations: a rule-based explanation engine in the frontend (the Copilot). No LLM or AI model is connected.
 - Deployment: Vultr Compute
 - Source control: Git and GitHub
 
@@ -38,7 +38,7 @@ Buildings pay for energy at varying prices and are often billed for their peak d
 1. Interactive Energy Digital Twin
 2. Mathematical energy optimization engine
 3. Demand and solar forecasting, or configurable simulation
-4. Explainable AI assistant
+4. Explainable assistant (built as the Copilot: a rule-based explanation engine, not an AI model)
 5. Before-and-after analytics: energy cost, grid consumption, peak demand, carbon
 6. Resilience simulation (for example, a grid outage)
 
@@ -177,7 +177,7 @@ npm run build       # type-check + production bundle
 
 ## Frontend
 
-The frontend has five workspaces: Command Center (`/`), Digital Twin (`/twin`), Optimization Studio (`/studio`), Resilience Center (`/resilience`) and Analytics (`/analytics`). The Copilot is reserved in the navigation but marked as planned, because no AI assistant is connected. Each workspace is code-split, and the chart library loads only with the first chart.
+The frontend has six workspaces: Command Center (`/`), Digital Twin (`/twin`), Optimization Studio (`/studio`), Resilience Center (`/resilience`), Analytics (`/analytics`) and Copilot (`/copilot`). Each workspace is code-split, and the chart library loads only with the first chart.
 
 The Command Center, the Resilience Center and the Digital Twin keep their state in the URL (`?preset=extended_grid_failure&view=baseline&hour=19`), so any view can be shared and the same preset, schedule and hour opens in any of them. All three request a preset the same way, so each preset is solved once per session and then read from the cache.
 
@@ -204,6 +204,14 @@ Analytics is scenario analytics: five simulated 24-hour presets solved by the op
   - **Print / Save as PDF** uses the browser's print dialog with a light, high-contrast print theme; no PDF library is used.
 
 The Digital Twin draws only values from the backend's hourly schedule. The campus bus is a balance point (supply equals use every hour); the twin does not show which source supplies which load, because the optimizer does not decide that. Line width is proportional to power, arrows and moving dashes show direction, and animation stops when the operating system asks for reduced motion. Playback only changes which hour is shown. It runs all five presets once to show each one's measured outcome; results are cached because the backend is deterministic.
+
+The Copilot explains the simulated results in plain language. It is labelled everywhere as a **rule-based explanation engine, not an AI model**: it runs in the browser, uses no LLM and no external service, and sends no requests of its own.
+- **Where.** The `/copilot` workspace, and an **Explain** button in the top bar of every other workspace. The button opens a panel that explains exactly the preset (or submitted Studio run), schedule and hour that workspace shows. In the Studio it stays disabled until a run has been submitted: drafts are never explained.
+- **How.** A typed or suggested question is matched to a known topic by fixed rules (battery at an hour, an hour overall, bill, peak, carbon, protected loads, critical shortfall, baseline against optimized, the objective, operator considerations, what-if). The answer is built from the response the workspace already holds; other presets are used only if they are already in the cache.
+- **Evidence.** Answer text cannot contain digits: every number is an evidence record with a label, the exact value, a unit, and the response field it was read from (for example `optimized_schedule.battery_charge_kw[2]`) or, for calculated values, the formula and its inputs. Tests check every field path and recompute every formula against responses captured from the live API (`frontend/src/test/live`, refreshed with `node scripts/capture-preset-responses.mjs` while the backend runs).
+- **Honesty.** Answers are split into simulation facts, how values are calculated, suggested operator considerations (always marked as simulated; GridWise controls no equipment) and what the data cannot tell. The solver reports no dual values or binding constraints, so answers describe verifiable conditions ("the tariff during this hour was…", "this is consistent with…"), never the solver's reasons. Questions about live data, buildings or devices, equipment control, forecasts or trends, grid export, load shifting or which source supplied which load are declined, not guessed.
+- **What-if.** The Copilot predicts nothing. It links to the Optimization Studio with the change filled in on top of the scenario's own inputs; nothing runs until **Run optimization** is pressed there. Reduced solar is compared with preset D only when preset D's real result is already loaded.
+- **Conversation.** One conversation is shared by the workspace and the panel for the session. Each answer keeps the context it was asked about, and is marked when the context on screen has changed since.
 
 **API types are generated from the backend, not written by hand.** With the backend running, regenerate them after any backend model change:
 

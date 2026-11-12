@@ -57,6 +57,7 @@ describe('routing and shell', () => {
     ['/studio', 'Optimization Studio'],
     ['/resilience', 'Resilience Center'],
     ['/analytics', 'Analytics'],
+    ['/copilot', 'Copilot'],
   ])('renders %s with its heading and marks it active', async (path, heading) => {
     stubBackend(healthy)
     renderAt(path)
@@ -65,16 +66,6 @@ describe('routing and shell', () => {
     expect(active.getAttribute('aria-current')).toBe('page')
     const others = within(desktopNav()).getAllByRole('link').filter((link) => link !== active)
     expect(others.every((link) => link.getAttribute('aria-current') === null)).toBe(true)
-  })
-
-  it('shows Copilot as a planned, disabled entry and not as a link', async () => {
-    stubBackend(healthy)
-    renderAt('/')
-    await screen.findByRole('heading', { level: 1, name: 'Command Center' }, PAGE)
-    const copilot = within(desktopNav()).getByText('Copilot').closest('[aria-disabled]')
-    expect(copilot?.getAttribute('aria-disabled')).toBe('true')
-    expect(within(desktopNav()).queryByRole('link', { name: /copilot/i })).toBeNull()
-    expect(within(desktopNav()).getByText('Planned')).toBeTruthy()
   })
 
   it('navigates between workspaces from the sidebar', async () => {

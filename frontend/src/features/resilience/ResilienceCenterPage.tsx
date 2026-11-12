@@ -28,6 +28,7 @@ import { PresetSelector } from './PresetSelector'
 import { PriorityProof } from './PriorityProof'
 import { SCHEDULE_VIEWS, useScenarioParams } from '../shared/useScenarioParams'
 import { ResilienceOverview } from './ResilienceOverview'
+import { presetTarget, useRegisterCopilotContext } from '../copilot/copilotStore'
 
 /** Opens on the extended outage: the clearest demonstration of critical-load protection. */
 export const DEFAULT_PRESET: PresetId = 'extended_grid_failure'
@@ -155,6 +156,8 @@ function ResultsSkeleton() {
   )
 }
 
+const COPILOT_OWNER = Symbol('resilience-center')
+
 export function ResilienceCenterPage() {
   const presets = usePresets()
   const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
@@ -163,6 +166,7 @@ export function ResilienceCenterPage() {
   const run = useRun(presetId ? presetRunRequest(presetId) : null)
   const summary = presets.data?.find((preset) => preset.id === presetId)
   const nav = NAV_ITEMS.find((item) => item.path === '/resilience')
+  useRegisterCopilotContext(presetTarget('resilience', presetId, run.data, view, hour), COPILOT_OWNER)
 
   return (
     <>

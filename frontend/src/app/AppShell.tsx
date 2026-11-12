@@ -1,8 +1,12 @@
+import { MessagesSquare } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router'
+import { useCopilot } from '../features/copilot/copilotStore'
+import { CopilotProvider } from '../features/copilot/CopilotProvider'
+import { ExplainPanel } from '../features/copilot/ExplainPanel'
 import { cn } from '../design'
 import { ConnectionIndicator } from './ConnectionIndicator'
 import { Wordmark } from './Logo'
-import { COPILOT_ITEM, NAV_ITEMS } from './navigation'
+import { NAV_ITEMS } from './navigation'
 
 function SidebarNav() {
   return (
@@ -34,19 +38,6 @@ function SidebarNav() {
           )}
         </NavLink>
       ))}
-
-      <div className="mt-6 border-t border-line pt-4">
-        <span
-          aria-disabled="true"
-          title={COPILOT_ITEM.note}
-          className="flex cursor-not-allowed items-center gap-3 rounded-control px-3 py-2 text-sm text-fg-subtle"
-        >
-          <COPILOT_ITEM.icon aria-hidden size={17} />
-          {COPILOT_ITEM.label}
-          <span className="ml-auto rounded-full border border-line px-1.5 text-[11px]">Planned</span>
-        </span>
-        <p className="px-3 text-xs leading-relaxed text-fg-subtle">Not connected yet.</p>
-      </div>
     </nav>
   )
 }
@@ -57,7 +48,7 @@ function MobileNav() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ink-950/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden print:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {NAV_ITEMS.map(({ label, shortLabel, path, icon: Icon }) => (
           <li key={path}>
             <NavLink
@@ -81,9 +72,38 @@ function MobileNav() {
   )
 }
 
+/** Opens the Copilot's Explain panel for exactly what the current workspace shows. */
+function ExplainButton() {
+  const { current, panelOpen, openPanel } = useCopilot()
+  return (
+    <button
+      type="button"
+      onClick={openPanel}
+      disabled={!current}
+      aria-haspopup="dialog"
+      aria-expanded={panelOpen}
+      title={current ? 'Explain what this workspace shows' : 'Available once this workspace has results'}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-cyan/40 bg-cyan/10 px-2.5 py-1 text-xs font-medium text-cyan transition-colors hover:bg-cyan/20 disabled:cursor-not-allowed disabled:border-line disabled:bg-transparent disabled:text-fg-subtle"
+    >
+      <MessagesSquare aria-hidden size={14} />
+      Explain
+    </button>
+  )
+}
+
 /** Sidebar on desktop, top bar plus bottom tab bar on small screens; pages render in <Outlet />. */
 export function AppShell() {
+  return (
+    <CopilotProvider>
+      <Shell />
+      <ExplainPanel />
+    </CopilotProvider>
+  )
+}
+
+function Shell() {
   const { pathname } = useLocation()
+  const onCopilot = pathname.startsWith('/copilot')
   const current = NAV_ITEMS.find((item) => (item.path === '/' ? pathname === '/' : pathname.startsWith(item.path)))
 
   return (
@@ -116,12 +136,15 @@ export function AppShell() {
               <span className="text-fg-subtle"> / Campus energy, simulated</span>
             </span>
           </div>
-          <span className="lg:hidden">
-            <ConnectionIndicator compact />
-          </span>
-          <span className="hidden text-xs text-fg-subtle lg:inline">
-            All data is simulated. GridWise controls no real equipment.
-          </span>
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="lg:hidden">
+              <ConnectionIndicator compact />
+            </span>
+            <span className="hidden text-xs text-fg-subtle xl:inline">
+              All data is simulated. GridWise controls no real equipment.
+            </span>
+            {!onCopilot && <ExplainButton />}
+          </div>
         </header>
 
         <main id="main" className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8 print:max-w-none print:p-0">

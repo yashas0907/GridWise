@@ -18,6 +18,7 @@ import { CostBreakdown } from './CostBreakdown'
 import { ExportPanel } from './ExportPanel'
 import { ResilienceAnalytics } from './ResilienceAnalytics'
 import { ScenarioMatrix } from './ScenarioMatrix'
+import { presetTarget, useRegisterCopilotContext } from '../copilot/copilotStore'
 
 /** Opens on the normal campus day, like the Command Center. */
 const DEFAULT_PRESET: PresetId = 'normal_day'
@@ -60,6 +61,8 @@ function SectionNav() {
   )
 }
 
+const COPILOT_OWNER = Symbol('analytics')
+
 export function AnalyticsPage() {
   const presets = usePresets()
   const { presetId, view, hour, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
@@ -70,6 +73,7 @@ export function AnalyticsPage() {
   const run = selected?.query.data
   const matrix = entries.flatMap((entry) => (entry.query.data ? [matrixRow(entry.preset, entry.query.data)] : []))
   const nav = NAV_ITEMS.find((item) => item.path === '/analytics')
+  useRegisterCopilotContext(presetTarget('analytics', presetId, run, view, hour), COPILOT_OWNER)
 
   return (
     <>

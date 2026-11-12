@@ -16,6 +16,7 @@ import {
   type ValidationErrors,
 } from './studioModel'
 import { useStudio, type StudioState } from './useStudio'
+import { useStudioCopilot } from '../copilot/useStudioCopilot'
 
 const BASE_OPTIONS = (Object.values(STUDIO_BASES) as Array<(typeof STUDIO_BASES)[StudioBaseId]>).map((base) => ({
   value: base.id,
@@ -103,6 +104,7 @@ function RunBar({ studio, onBaseRequest }: { studio: StudioState; onBaseRequest:
 
 export function StudioPage() {
   const studio = useStudio()
+  useStudioCopilot(studio)
   const nav = NAV_ITEMS.find((item) => item.path === '/studio')
   const [pendingBase, setPendingBase] = useState<StudioBaseId | null>(null)
 

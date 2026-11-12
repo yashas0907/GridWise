@@ -56,11 +56,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: ChartColumn,
     summary: 'The five simulated presets in depth: energy, cost, carbon and resilience, side by side, with exports.',
   },
+  {
+    label: 'Copilot',
+    shortLabel: 'Copilot',
+    path: '/copilot',
+    icon: MessagesSquare,
+    summary:
+      'Plain-language explanations of the simulated results, built by fixed rules from the backend’s data. Every number is shown with the field it came from.',
+  },
 ]
-
-/** Reserved, not implemented: GridWise has no AI assistant yet. */
-export const COPILOT_ITEM = {
-  label: 'Copilot',
-  icon: MessagesSquare,
-  note: 'Planned. Explanations of optimization results will appear here; no assistant is connected yet.',
-} as const

@@ -11,6 +11,7 @@ import { PerformanceKpis } from './PerformanceKpis'
 import { ResilienceSnapshot } from './ResilienceSnapshot'
 import { TwinHero } from './TwinHero'
 import { WorkspaceLinks } from './WorkspaceLinks'
+import { presetTarget, useRegisterCopilotContext } from '../copilot/copilotStore'
 
 /**
  * Opens on the normal campus day. Its economics are identical to the backend's default run,
@@ -31,6 +32,8 @@ function DashboardSkeleton() {
   )
 }
 
+const COPILOT_OWNER = Symbol('command-center')
+
 export function CommandCenterPage() {
   const presets = usePresets()
   const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
@@ -39,6 +42,7 @@ export function CommandCenterPage() {
   const run = useRun(presetId ? presetRunRequest(presetId) : null)
   const preset = presets.data?.find((item) => item.id === presetId)
   const nav = NAV_ITEMS.find((item) => item.path === '/')
+  useRegisterCopilotContext(presetTarget('command', presetId, run.data, view, hour), COPILOT_OWNER)
 
   return (
     <>

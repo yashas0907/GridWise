@@ -1,0 +1,96 @@
+[
+  {
+    "id": "normal_day",
+    "name": "A - Normal campus day",
+    "description": "Grid available all 24 hours, solar as forecast, standard demand.",
+    "outage_hours": [],
+    "solar_multiplier_hours": [],
+    "solar_multiplier": 1
+  },
+  {
+    "id": "evening_grid_failure",
+    "name": "B - Evening grid failure",
+    "description": "Grid outage for 3 hours, 18:00-21:00 (hours 18-20). Solar as forecast.",
+    "outage_hours": [
+      18,
+      19,
+      20
+    ],
+    "solar_multiplier_hours": [],
+    "solar_multiplier": 1
+  },
+  {
+    "id": "extended_grid_failure",
+    "name": "C - Extended grid failure",
+    "description": "Grid outage for 8 hours, 14:00-22:00 (hours 14-21): the falling afternoon solar and the battery must carry the campus through the evening peak.",
+    "outage_hours": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+    ],
+    "solar_multiplier_hours": [],
+    "solar_multiplier": 1
+  },
+  {
+    "id": "solar_disruption",
+    "name": "D - Solar generation disruption",
+    "description": "Solar output 30 % below forecast from 10:00 to 16:00 (hours 10-15, multiplier 0.7). Grid available all day.",
+    "outage_hours": [],
+    "solar_multiplier_hours": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "solar_multiplier": 0.7
+  },
+  {
+    "id": "combined_extreme_stress",
+    "name": "E - Combined extreme stress",
+    "description": "Grid outage for 8 hours, 10:00-18:00 (hours 10-17); solar 40 % below forecast all day (multiplier 0.6); half the battery out of service (400 kWh, 100 kW).",
+    "outage_hours": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "solar_multiplier_hours": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ],
+    "solar_multiplier": 0.6
+  }
+]
