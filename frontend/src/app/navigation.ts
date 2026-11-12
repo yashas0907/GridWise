@@ -54,8 +54,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     shortLabel: 'Analytics',
     path: '/analytics',
     icon: ChartColumn,
-    summary: 'Baseline against optimized, metric by metric and across scenarios.',
-    planned: true,
+    summary: 'The five simulated presets in depth: energy, cost, carbon and resilience, side by side, with exports.',
   },
 ]
 

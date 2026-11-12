@@ -112,3 +112,85 @@
   stroke: var(--color-cyan);
   stroke-width: 3;
 }
+
+/* Print / Save as PDF (used by the Analytics report): a high-contrast light theme on white
+   paper. The tokens are redefined, so every component switches without print-only markup. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  :root {
+    --color-ink-950: #ffffff;
+    --color-surface-900: #ffffff;
+    --color-surface-800: #f3f5f9;
+    --color-surface-700: #e6eaf1;
+    --color-surface-600: #d8dee8;
+    --color-line: #d3d9e3;
+    --color-line-strong: #aeb8c8;
+    --color-fg: #0b1220;
+    --color-fg-muted: #2b3648;
+    --color-fg-subtle: #475569;
+    --color-emerald: #047857;
+    --color-cyan: #0e7490;
+    --color-danger: #b91c1c;
+    --color-warning: #8a4b00;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0b1220;
+  }
+  * {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    text-shadow: none !important;
+  }
+  .sticky {
+    position: static !important;
+  }
+  /* Charts carry fixed SVG colours; the near-white "critical load" series would vanish on paper. */
+  svg [fill="#e6edf7"] {
+    fill: #334155;
+  }
+  svg [stroke="#e6edf7"] {
+    stroke: #334155;
+  }
+  .analytics-chart,
+  figure,
+  table,
+  .rounded-panel {
+    break-inside: avoid;
+  }
+  .analytics-section {
+    break-before: auto;
+  }
+  .analytics-section > header {
+    break-after: avoid;
+  }
+  details > summary {
+    display: none;
+  }
+}
+
+@media print {
+  /* The five-preset matrix must fit the page: every column is data, none may be clipped. */
+  .analytics-matrix {
+    table-layout: fixed;
+    width: 100% !important;
+  }
+  .analytics-matrix th,
+  .analytics-matrix td {
+    padding: 3px 3px !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  /* Preset and schedule columns, then nine equal value columns. */
+  .analytics-matrix thead th:first-child,
+  .analytics-matrix th[scope="rowgroup"] {
+    width: 15% !important;
+  }
+  .analytics-matrix thead th:nth-child(2) {
+    width: 10% !important;
+  }
+}

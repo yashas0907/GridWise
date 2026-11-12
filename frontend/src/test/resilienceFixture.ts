@@ -114,6 +114,39 @@ function metrics(criticalUnserved: number, flexibleUnserved: number, finalSoc: n
   }
 }
 
+type Schedule = ReturnType<typeof schedule>
+type Economics = { total_billed_cost_inr: number; peak_grid_demand_kw: number; carbon_emissions_kg: number; solar_share_of_consumption: number; battery_equivalent_full_cycles: number }
+
+/**
+ * Whole-day metrics. Energy totals come from the schedule itself; the bill is split into an
+ * energy charge and a demand charge (15 INR/kW x peak) that add up to it, and battery wear is
+ * the operating cost minus the bill, so the cost arithmetic holds as it does in the backend.
+ */
+function totals(s: Schedule, operating: number, economics: Economics) {
+  const add = (values: number[]) => values.reduce((a, b) => a + b, 0)
+  const demandCharge = 15 * economics.peak_grid_demand_kw
+  return {
+    ...economics,
+    battery_initial_soc_kwh: 250,
+    total_operating_cost_inr: operating,
+    energy_cost_inr: economics.total_billed_cost_inr - demandCharge,
+    demand_charge_inr: demandCharge,
+    total_electricity_cost_inr: economics.total_billed_cost_inr,
+    battery_wear_cost_inr: operating - economics.total_billed_cost_inr,
+    total_grid_import_kwh: add(s.grid_import_kw),
+    total_solar_generation_kwh: add(s.solar_used_kw) + add(s.solar_curtailed_kw),
+    solar_utilized_kwh: add(s.solar_used_kw),
+    solar_curtailed_kwh: add(s.solar_curtailed_kw),
+    renewable_self_consumption_ratio: 1,
+    battery_charged_kwh: add(s.battery_charge_kw),
+    battery_discharged_kwh: add(s.battery_discharge_kw),
+    battery_final_soc_kwh: s.battery_soc_kwh[23],
+    ev_energy_delivered_kwh: add(s.ev_charge_kw),
+    carbon_penalty_inr: 2 * economics.carbon_emissions_kg,
+    objective_value_inr: operating + 2 * economics.carbon_emissions_kg,
+  }
+}
+
 /** "outage": the scenario described above. "normal": the same campus with the grid up all day. */
 export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): OptimizationRunResponse {
   const outage = mode === 'outage'
@@ -145,8 +178,8 @@ export function makeResilienceRun(mode: 'outage' | 'normal' = 'outage'): Optimiz
     weights: { energy_cost_weight: 1, demand_charge_weight: 1, carbon_price_inr_per_kg: 2 },
     baseline_schedule: baseline,
     optimized_schedule: optimized,
-    baseline_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: 30_000, ...economics.baseline },
-    optimized_metrics: { battery_initial_soc_kwh: 250, total_operating_cost_inr: outage ? 30_500 : 29_000, ...economics.optimized },
+    baseline_metrics: totals(baseline, 30_000, economics.baseline),
+    optimized_metrics: totals(optimized, outage ? 30_500 : 29_000, economics.optimized),
     improvement: {
       total_billed_cost_inr: cmp(economics.baseline.total_billed_cost_inr, economics.optimized.total_billed_cost_inr),
       // Normal mode reproduces preset E's solver noise: a 0.000001 kW change the backend calls "improved".
