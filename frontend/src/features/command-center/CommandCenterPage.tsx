@@ -1,23 +1,22 @@
 import { presetRunRequest, usePresets, useRun } from '../../api/queries'
-import type { PresetId } from '../../api/types'
 import { NAV_ITEMS } from '../../app/navigation'
 import { PageHeader } from '../../app/PageHeader'
-import { EmptyState, ErrorPanel, Skeleton, StatusPill } from '../../design'
+import { EmptyState, ErrorPanel, Skeleton } from '../../design'
+import type { OptimizationRunResponse } from '../../api/types'
 import { useScenarioParams } from '../shared/useScenarioParams'
-import { EnergyOverview } from './EnergyOverview'
+import { DispatchBoard } from '../dispatch/DispatchBoard'
 import { OperationsStatusBar } from './OperationsStatusBar'
 import { OptimizationSummary } from './OptimizationSummary'
 import { PerformanceKpis } from './PerformanceKpis'
 import { ResilienceSnapshot } from './ResilienceSnapshot'
 import { TwinHero } from './TwinHero'
-import { WorkspaceLinks } from './WorkspaceLinks'
+import { situation } from './situation'
 import { presetTarget, useRegisterCopilotContext } from '../copilot/copilotStore'
 
 /**
- * Opens on the normal campus day. Its economics are identical to the backend's default run,
- * and as a preset it shares one cached result with the Digital Twin and Resilience Center.
+ * Opens on the scenario shared by every workspace (the normal campus day on a first visit). As
+ * a preset run it shares one cached result with the Digital Twin and Resilience Center.
  */
-const DEFAULT_PRESET: PresetId = 'normal_day'
 
 function DashboardSkeleton() {
   return (
@@ -34,23 +33,33 @@ function DashboardSkeleton() {
 
 const COPILOT_OWNER = Symbol('command-center')
 
+/** The situation in words: the scenario, what the plan changes, and the trade-off. */
+function SituationText({ run }: { run: OptimizationRunResponse }) {
+  const s = situation(run)
+  return (
+    <>
+      <p className="text-[19px] leading-snug text-fg">
+        {s.scenario} {s.plan}
+      </p>
+      {s.billReason && <p className="mt-1.5 text-[16px] text-fg-muted">{s.billReason}</p>}
+      {s.caveat && <p className="mt-1.5 text-[16px] text-fg-muted">{s.caveat}</p>}
+    </>
+  )
+}
+
 export function CommandCenterPage() {
   const presets = usePresets()
-  const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
+  const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data)
   // Runs the selected preset as soon as it is known. The backend is deterministic and the
   // request is the one the Twin and Resilience Center use, so each preset is solved once.
   const run = useRun(presetId ? presetRunRequest(presetId) : null)
   const preset = presets.data?.find((item) => item.id === presetId)
-  const nav = NAV_ITEMS.find((item) => item.path === '/')
+  const nav = NAV_ITEMS.find((item) => item.path === '/command')
   useRegisterCopilotContext(presetTarget('command', presetId, run.data, view, hour), COPILOT_OWNER)
 
   return (
     <>
-      <PageHeader
-        title="Command Center"
-        description={nav?.summary ?? ''}
-        context={<StatusPill tone="neutral">Simulated scenarios, synthetic data</StatusPill>}
-      />
+      <PageHeader title="Command Center" description={run.data ? <SituationText run={run.data} /> : (nav?.summary ?? '')} />
 
       <div className="space-y-5">
         {presets.isPending ? (
@@ -83,16 +92,20 @@ export function CommandCenterPage() {
             <>
               <PerformanceKpis run={run.data} />
 
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <TwinHero key={presetId} run={run.data} view={view} hour={hour} setHour={setHour} search={search} />
+              <TwinHero key={presetId} run={run.data} view={view} hour={hour} setHour={setHour} search={search} />
+
+              <DispatchBoard
+                run={run.data}
+                view={view}
+                hour={hour}
+                onHour={setHour}
+                title="The day, hour by hour"
+                description={`What supplied the campus (above the axis) and what used it (below) in the ${view} schedule. A campus-wide total: it does not show which source supplied which building. The dashed line is the other schedule’s grid import.`}
+              />
+
+              <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
                 <ResilienceSnapshot run={run.data} preset={preset} search={search} />
-              </div>
-
-              <EnergyOverview run={run.data} view={view} hour={hour} onHour={setHour} />
-
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <OptimizationSummary run={run.data} />
-                <WorkspaceLinks search={search} />
               </div>
             </>
           ))}

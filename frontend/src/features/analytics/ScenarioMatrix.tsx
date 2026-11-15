@@ -73,7 +73,7 @@ function PresetTitle({ preset, selected, onSelect }: { preset: PresetSummary; se
   const { letter, title } = splitPresetName(preset.name)
   return (
     <button type="button" onClick={() => onSelect(preset.id)} aria-pressed={selected} className="text-left">
-      <span className={cn('mr-1.5 inline-flex size-5 items-center justify-center rounded-control text-[11px] font-semibold', selected ? 'bg-cyan text-ink-950' : 'bg-surface-700 text-fg-muted')}>
+      <span className={cn('mr-1.5 inline-flex size-5 items-center justify-center rounded-control text-[11px] font-semibold', selected ? 'bg-accent text-ink-950' : 'bg-surface-700 text-fg-muted')}>
         {letter ?? '•'}
       </span>
       <span className="text-sm font-medium text-fg hover:underline">{title}</span>
@@ -181,7 +181,7 @@ export function ScenarioMatrix({ entries, selected, onSelect }: { entries: Prese
                   )
                 }
                 return SCHEDULES.map((view, index) => (
-                  <tr key={`${row.presetId}-${view}`} className={cn(index === 0 && 'border-t border-line', row.presetId === selected && 'bg-cyan/5')} data-preset={row.presetId} data-schedule={view}>
+                  <tr key={`${row.presetId}-${view}`} className={cn(index === 0 && 'border-t border-line', row.presetId === selected && 'bg-accent/5')} data-preset={row.presetId} data-schedule={view}>
                     {index === 0 && (
                       <th scope="rowgroup" rowSpan={2} className="w-72 px-3 py-3 text-left align-top font-normal">
                         <PresetTitle preset={entry.preset} selected={entry.preset.id === selected} onSelect={onSelect} />
@@ -207,7 +207,7 @@ export function ScenarioMatrix({ entries, selected, onSelect }: { entries: Prese
           {entries.map((entry) => {
             const row = byId.get(entry.preset.id)
             return (
-              <li key={entry.preset.id} className={cn('rounded-panel border bg-surface-900 p-4', entry.preset.id === selected ? 'border-cyan/40' : 'border-line')} data-preset={entry.preset.id}>
+              <li key={entry.preset.id} className={cn('rounded-panel border bg-surface-900 p-4', entry.preset.id === selected ? 'border-accent/40' : 'border-line')} data-preset={entry.preset.id}>
                 <PresetTitle preset={entry.preset} selected={entry.preset.id === selected} onSelect={onSelect} />
                 {!row ? (
                   <div className="mt-2">
@@ -255,11 +255,18 @@ export function ScenarioMatrix({ entries, selected, onSelect }: { entries: Prese
       )}
 
       {rows.length > 0 && (
-        <div role="group" className="grid grid-cols-1 gap-4 lg:grid-cols-3" aria-label="The same figures as bars">
+        // The bars repeat the table above, so they stay one click away.
+        <details className="group rounded-panel border border-line bg-surface-900 print:border-0" open={false}>
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 text-sm font-medium text-fg hover:text-accent [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="text-fg-subtle transition-transform group-open:rotate-90">›</span>
+            Show the same figures as bars
+          </summary>
+        <div role="group" className="grid grid-cols-1 gap-4 px-5 pb-5 lg:grid-cols-3" aria-label="The same figures as bars">
           <Bars rows={rows} title="Total billed cost (with energy served)" value={(c) => c.bill} format={(v) => formatInr(v)} note={(row, view) => `${formatEnergy(row.cells[view].servedKwh, 0)} served`} />
           <Bars rows={rows} title="Critical load served" value={(c) => c.criticalServedPct} format={(v) => formatPercent(v)} />
           <Bars rows={rows} title="Carbon emissions" value={(c) => c.carbonKg} format={(v) => `${formatNumber(v, 0)} kg`} />
         </div>
+        </details>
       )}
     </div>
   )

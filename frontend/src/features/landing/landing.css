@@ -1,0 +1,49 @@
+/* Landing page motion and atmosphere. All animation stops under prefers-reduced-motion
+   (the global rule in index.css), and the data-driven state stays visible without it. */
+
+/* Lighting: one cool key light from above, a green energy glow under the campus. */
+.landing-atmosphere {
+  background:
+    radial-gradient(55% 50% at 70% 50%, rgb(96 165 250 / 0.07), transparent 70%),
+    linear-gradient(180deg, #0a070c 0%, #0e0a10 55%, #0a070c 100%);
+}
+
+.landing-grain {
+  background-image: radial-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 3px 3px;
+  mask-image: linear-gradient(180deg, black, transparent 85%);
+}
+
+.landing-display {
+  font-family: var(--font-display);
+  font-stretch: 68%;
+  letter-spacing: -0.01em;
+  line-height: 0.92;
+  text-transform: uppercase;
+}
+
+.landing-glow-text {
+  background: linear-gradient(100deg, #f5ede3 10%, #b2d86b 55%, #57bdb2 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Chapter markers and scene captions: the display face, sentence case. */
+.landing-eyebrow {
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* Scenes are pinned by ScrollTrigger; give them a full viewport to fill. */
+.landing-scene {
+  min-height: 100svh;
+}
+
+/* On phones the page shows the numbers beside the scene instead of on it. */
+@media (max-width: 767px) {
+  .rig-tag {
+    display: none;
+  }
+}

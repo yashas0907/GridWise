@@ -38,16 +38,12 @@ export function OperationsStatusBar({ presets, presetId, onPreset, view, onView,
         <SegmentedControl label="Schedule shown" options={SCHEDULE_VIEWS} value={view} onChange={onView} size="md" className="self-start lg:self-auto" />
       </div>
 
-      <dl className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-4 text-xs">
+      <dl className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
         <div className="flex items-center gap-2">
           <dt className="text-fg-subtle">Backend</dt>
           <dd>
             <ConnectionIndicator />
           </dd>
-        </div>
-        <div className="flex items-center gap-2">
-          <dt className="text-fg-subtle">Solver</dt>
-          <dd>{run ? <SolverState run={run} /> : pending ? <Skeleton className="h-5 w-24 rounded-full" /> : '—'}</dd>
         </div>
         <div className="flex items-center gap-2">
           <dt className="text-fg-subtle">Independent validation</dt>
@@ -69,23 +65,35 @@ export function OperationsStatusBar({ presets, presetId, onPreset, view, onView,
         </div>
         <div className="flex items-center gap-2">
           <dt className="sr-only">Data</dt>
-          <dd>
-            <StatusPill tone="neutral">Simulated, synthetic data</StatusPill>
-          </dd>
+          <dd className="font-medium text-fg-muted">Simulated, synthetic data</dd>
         </div>
-        {run && receivedAt > 0 && (
-          <div className="flex items-center gap-2 text-fg-subtle">
-            <dt className="inline-flex items-center gap-1.5">
-              <Clock aria-hidden size={13} />
-              Result received
-            </dt>
-            <dd className="text-fg-muted tabular">
-              {formatClockTime(receivedAt)} in this browser session
-              <span className="text-fg-subtle"> · backend took {formatDuration(run.execution_time_ms)}</span>
-            </dd>
-          </div>
-        )}
       </dl>
+
+      {/* Solver detail matters to experts, not to a first read: one click away. */}
+      <details className="group mt-2 text-xs">
+        <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-control text-fg-subtle hover:text-fg [&::-webkit-details-marker]:hidden">
+          <span aria-hidden className="transition-transform group-open:rotate-90">›</span>
+          Solver and timing
+        </summary>
+        <dl className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 pl-3">
+          <div className="flex items-center gap-2">
+            <dt className="text-fg-subtle">Solver</dt>
+            <dd>{run ? <SolverState run={run} /> : pending ? <Skeleton className="h-5 w-24 rounded-full" /> : '—'}</dd>
+          </div>
+          {run && receivedAt > 0 && (
+            <div className="flex items-center gap-2 text-fg-subtle">
+              <dt className="inline-flex items-center gap-1.5">
+                <Clock aria-hidden size={13} />
+                Result received
+              </dt>
+              <dd className="text-fg-muted tabular">
+                {formatClockTime(receivedAt)} in this browser session
+                <span className="text-fg-subtle"> · backend took {formatDuration(run.execution_time_ms)}</span>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </details>
     </section>
   )
 }

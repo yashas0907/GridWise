@@ -8,7 +8,7 @@ export function NotFoundPage() {
       title="This page does not exist"
       description="The address may be mistyped, or the page has moved."
       action={
-        <Link to="/" className="text-sm font-medium text-cyan hover:underline">
+        <Link to="/command" className="text-sm font-medium text-accent hover:underline">
           Go to the Command Center
         </Link>
       }
@@ -27,7 +27,7 @@ export function RouteErrorPage() {
   return (
     <div className="mx-auto max-w-xl px-6 py-16">
       <ErrorPanel error={new Error(message)} onRetry={() => window.location.reload()} />
-      <Link to="/" className="mt-4 inline-block text-sm font-medium text-cyan hover:underline">
+      <Link to="/command" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
         Go to the Command Center
       </Link>
     </div>
@@ -39,7 +39,7 @@ export function AppLoading() {
   return (
     <div className="flex min-h-dvh items-center justify-center" aria-busy>
       <span className="flex items-center gap-3 text-sm text-fg-muted">
-        <LogoMark />
+        <LogoMark palette="app" />
         Loading GridWise
       </span>
     </div>

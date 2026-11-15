@@ -1,9 +1,10 @@
-import { Play, RotateCcw, TriangleExclamationPoint } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowDown, Play, RotateCcw, TriangleExclamationPoint } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { ApiError } from '../../api/errors'
+import { formatClockTime } from '../../domain/format'
 import { NAV_ITEMS } from '../../app/navigation'
 import { PageHeader } from '../../app/PageHeader'
-import { cn, ErrorPanel, SegmentedControl, Skeleton, StatusPill } from '../../design'
+import { cn, ErrorPanel, PRIMARY_BUTTON, SegmentedControl, Skeleton } from '../../design'
 import { ConfigPanel } from './ConfigPanel'
 import { StudioResults } from './StudioResults'
 import {
@@ -23,17 +24,32 @@ const BASE_OPTIONS = (Object.values(STUDIO_BASES) as Array<(typeof STUDIO_BASES)
   label: base.id === 'normal_day' ? 'A - Normal campus day' : 'Default campus day',
 }))
 
-function RunBar({ studio, onBaseRequest }: { studio: StudioState; onBaseRequest: (id: StudioBaseId) => void }) {
+/** The controls and results sit side by side from this width; below it they stack. */
+const SIDE_BY_SIDE = '(min-width: 1280px)'
+
+function RunBar({
+  studio,
+  onBaseRequest,
+  onRun,
+  onViewResults,
+}: {
+  studio: StudioState
+  onBaseRequest: (id: StudioBaseId) => void
+  onRun: () => void
+  onViewResults: () => void
+}) {
   const { changes, valid, result, upToDate, canRun, draft } = studio
   const errorCount = Object.keys(studio.errors).length
   const status = result.isFetching
-    ? 'Solving on the backend…'
+    ? 'Solving on the backend. The results appear as soon as the solver finishes.'
     : !draft
       ? 'Loading the base scenario…'
       : !valid
         ? `${errorCount} ${errorCount === 1 ? 'input needs' : 'inputs need'} attention before running.`
         : upToDate
-          ? 'The results show this exact draft.'
+          ? result.isError
+            ? 'The last run did not produce a schedule. The reason is shown with the results.'
+            : 'Run complete. The results show this exact draft.'
           : studio.submission
             ? 'Your draft differs from the last run.'
             : 'Nothing has run yet. Editing never starts the optimizer.'
@@ -50,7 +66,7 @@ function RunBar({ studio, onBaseRequest }: { studio: StudioState; onBaseRequest:
           <span
             className={cn(
               'rounded-full px-2 py-0.5 text-xs font-medium tabular',
-              changes.length > 0 ? 'bg-cyan/10 text-cyan' : 'bg-surface-700 text-fg-muted',
+              changes.length > 0 ? 'bg-accent/10 text-accent' : 'bg-surface-700 text-fg-muted',
             )}
           >
             {changes.length === 0 ? 'No changes' : `${changes.length} ${changes.length === 1 ? 'change' : 'changes'}`}
@@ -61,26 +77,47 @@ function RunBar({ studio, onBaseRequest }: { studio: StudioState; onBaseRequest:
             type="button"
             onClick={studio.resetAll}
             disabled={changes.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-control border border-line px-3 py-2 text-sm text-fg-muted transition-colors hover:border-line-strong hover:text-fg disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-control border border-line-strong px-3 py-2 text-sm text-fg-muted transition-colors hover:text-fg disabled:opacity-40"
           >
             <RotateCcw aria-hidden size={14} />
             Reset to base
           </button>
           <button
             type="button"
-            onClick={studio.run}
+            onClick={onRun}
             disabled={!canRun}
             aria-describedby="studio-run-status"
-            className="inline-flex items-center gap-2 rounded-control bg-emerald px-4 py-2 text-sm font-semibold text-ink-950 transition-colors hover:bg-emerald/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className={PRIMARY_BUTTON}
           >
             <Play aria-hidden size={15} strokeWidth={2.5} />
             {result.isFetching ? 'Running…' : 'Run optimization'}
           </button>
         </div>
       </div>
-      <p id="studio-run-status" role="status" className="mt-2 text-xs text-fg-subtle">
-        {status} <span className="hidden sm:inline">{STUDIO_BASES[studio.baseId].behaviour}</span>
-      </p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p id="studio-run-status" role="status" className="text-xs text-fg-subtle">
+          {status} <span className="hidden sm:inline">{STUDIO_BASES[studio.baseId].behaviour}</span>
+          {studio.submission && (
+            <span className="mt-0.5 block text-fg-muted tabular">
+              Last run {formatClockTime(studio.submission.ranAt)} (this browser):{' '}
+              {studio.submission.changes.length === 0
+                ? 'the base scenario, unchanged.'
+                : `${studio.submission.changes.length} changed ${studio.submission.changes.length === 1 ? 'input' : 'inputs'}.`}
+            </span>
+          )}
+        </p>
+        {studio.submission && (
+          // Stacked layouts put the results under every input; this jumps straight to them.
+          <button
+            type="button"
+            onClick={onViewResults}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-line-strong px-3 text-xs font-medium text-fg xl:hidden"
+          >
+            <ArrowDown aria-hidden size={14} />
+            View results
+          </button>
+        )}
+      </div>
       {changes.length > 0 && studio.baseControls && studio.draft && (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Changed inputs">
           {changes.map((key) => (
@@ -88,7 +125,7 @@ function RunBar({ studio, onBaseRequest }: { studio: StudioState; onBaseRequest:
               <button
                 type="button"
                 onClick={() => studio.resetControl(key)}
-                className="rounded-full border border-line bg-surface-800 px-2 py-0.5 text-[11px] text-fg-muted hover:border-line-strong hover:text-fg"
+                className="rounded-control border border-line-strong bg-surface-800 px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg"
                 aria-label={`${SPEC_BY_KEY[key].label}: ${formatControl(key, studio.baseControls![key])} to ${formatControl(key, studio.draft![key])}. Reset to base`}
               >
                 {SPEC_BY_KEY[key].label}: {formatControl(key, studio.baseControls![key])} → {formatControl(key, studio.draft![key])}
@@ -107,6 +144,25 @@ export function StudioPage() {
   useStudioCopilot(studio)
   const nav = NAV_ITEMS.find((item) => item.path === '/studio')
   const [pendingBase, setPendingBase] = useState<StudioBaseId | null>(null)
+  const resultsRef = useRef<HTMLElement>(null)
+
+  /** Brings the results (and their progress) into view and moves focus there. */
+  function showResults() {
+    const el = resultsRef.current
+    if (!el) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+    el.focus({ preventScroll: true })
+  }
+
+  function run() {
+    studio.run()
+    // Side by side, the results are already next to the controls: never scroll the page there.
+    // The results section already exists (empty or with the last run), so this needs no frame.
+    // Scroll once the run bar has re-rendered for the run (its status grows), so the results land
+    // at the top of the screen. A timer, not a frame: frames pause in background tabs.
+    if (!window.matchMedia(SIDE_BY_SIDE).matches) window.setTimeout(showResults, 60)
+  }
 
   function requestBase(id: StudioBaseId) {
     if (id === studio.baseId) return
@@ -133,11 +189,10 @@ export function StudioPage() {
       <PageHeader
         title="Optimization Studio"
         description={nav?.summary ?? ''}
-        context={<StatusPill tone="neutral">Simulated scenarios, synthetic data</StatusPill>}
       />
 
       <div className="space-y-4">
-        <RunBar studio={studio} onBaseRequest={requestBase} />
+        <RunBar studio={studio} onBaseRequest={requestBase} onRun={run} onViewResults={showResults} />
 
         {pendingBase && (
           <div role="alertdialog" aria-labelledby="studio-base-title" className="rounded-panel border border-warning/40 bg-warning/5 px-5 py-4">
@@ -153,7 +208,7 @@ export function StudioPage() {
                   studio.switchBase(pendingBase, true)
                   setPendingBase(null)
                 }}
-                className="rounded-control border border-cyan/50 px-3 py-1.5 text-xs font-medium text-fg hover:bg-cyan/10"
+                className="rounded-control border border-accent/50 px-3 py-1.5 text-xs font-medium text-fg hover:bg-accent/10"
               >
                 Keep my changes
               </button>
@@ -163,7 +218,7 @@ export function StudioPage() {
                   studio.switchBase(pendingBase, false)
                   setPendingBase(null)
                 }}
-                className="rounded-control border border-line px-3 py-1.5 text-xs font-medium text-fg-muted hover:text-fg"
+                className="rounded-control border border-line-strong px-3 py-1.5 text-xs font-medium text-fg-muted hover:text-fg"
               >
                 Discard my changes
               </button>
@@ -207,6 +262,7 @@ export function StudioPage() {
                 serverErrors={serverErrors}
                 onChange={studio.setControl}
                 draftScenario={draftScenario}
+                onApply={studio.applyControls}
               />
             ) : (
               <div className="space-y-3" aria-busy aria-label="Loading the base scenario">
@@ -217,7 +273,7 @@ export function StudioPage() {
             )}
           </div>
 
-          <div className="min-w-0">
+          <section ref={resultsRef} id="studio-results" tabIndex={-1} aria-label="Results" className="min-w-0 scroll-mt-20 outline-none">
             <StudioResults
               submission={studio.submission}
               submittedControls={studio.submission?.controls ?? null}
@@ -231,7 +287,7 @@ export function StudioPage() {
               setHour={studio.setHour}
               onAllowShedding={studio.draft && !studio.draft.loadShedding ? () => studio.setControl('loadShedding', true) : undefined}
             />
-          </div>
+          </section>
         </div>
       </div>
     </>

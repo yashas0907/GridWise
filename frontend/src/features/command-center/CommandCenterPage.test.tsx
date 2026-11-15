@@ -48,7 +48,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('first load', () => {
   it('runs preset A automatically, once, and needs no separate scenario request', async () => {
     const fetchMock = backend()
-    renderAt('/')
+    renderAt('/command')
     await dashboard()
     expect(runBodies(fetchMock)).toEqual(['{"preset":"normal_day"}'])
     const urls = fetchMock.mock.calls.map(([url]) => String(url))
@@ -59,7 +59,7 @@ describe('first load', () => {
 
   it('shows skeletons, never numbers, while the run is solving', async () => {
     backend({ run: () => 'never' })
-    renderAt('/')
+    renderAt('/command')
     expect(await screen.findByLabelText('Loading the dashboard', {}, PAGE)).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Energy performance indicators' })).toBeNull()
     expect(screen.queryByText('₹28,000')).toBeNull()
@@ -72,7 +72,7 @@ describe('first load', () => {
         body: { detail: { code: 'optimization_infeasible', message: 'The scenario is infeasible.', diagnostics: ['Hour 18: grid outage.'] } },
       }),
     })
-    renderAt('/')
+    renderAt('/command')
     expect(await screen.findByText('No feasible schedule', {}, PAGE)).toBeTruthy()
     expect(screen.getByText('Hour 18: grid outage.')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Energy performance indicators' })).toBeNull()
@@ -82,13 +82,13 @@ describe('first load', () => {
 
   it('explains an unreachable backend', async () => {
     backend({ presets: 'network-error' })
-    renderAt('/')
+    renderAt('/command')
     expect(await screen.findByText('Backend unreachable', {}, PAGE)).toBeTruthy()
   })
 
   it('handles an empty preset list', async () => {
     backend({ presets: { status: 200, body: [] } })
-    renderAt('/')
+    renderAt('/command')
     expect(await screen.findByText('No scenarios available', {}, PAGE)).toBeTruthy()
   })
 })
@@ -96,7 +96,7 @@ describe('first load', () => {
 describe('operations status', () => {
   it('reports solver, validation, data disclosure and when this browser received the result', async () => {
     backend()
-    renderAt('/')
+    renderAt('/command')
     await dashboard()
     const status = screen.getByRole('region', { name: 'Operations status' })
     expect(within(status).getByText('Proven optimal')).toBeTruthy()
@@ -114,7 +114,7 @@ describe('operations status', () => {
         return { status: 200, body: { ...run, solver: { ...run.solver, proven_optimal: false } } }
       },
     })
-    renderAt('/')
+    renderAt('/command')
     await dashboard()
     const status = screen.getByRole('region', { name: 'Operations status' })
     expect(within(status).getByText('Optimal, not proven')).toBeTruthy()
@@ -125,7 +125,7 @@ describe('operations status', () => {
 describe('performance KPIs', () => {
   it('shows backend values with honest deltas, and solver noise as "Same"', async () => {
     backend()
-    renderAt('/')
+    renderAt('/command')
     await dashboard()
     expect(within(tile('Total billed cost')).getByText('₹28,000')).toBeTruthy()
     expect(within(tile('Total billed cost')).getByLabelText('−3.4%, better than baseline')).toBeTruthy()
@@ -142,7 +142,7 @@ describe('performance KPIs', () => {
 
   it('shows unfavourable results in red, solar share in points, cycles without a verdict, and the battery note', async () => {
     backend()
-    renderAt('/?preset=evening_grid_failure')
+    renderAt('/command?preset=evening_grid_failure')
     await dashboard()
     const bill = tile('Total billed cost')
     expect(within(bill).getByLabelText('+2.1%, worse than baseline')).toBeTruthy()
@@ -163,7 +163,7 @@ describe('performance KPIs', () => {
 describe('Digital Twin hero', () => {
   it('draws the selected hour of the selected schedule and links to the full twin in context', async () => {
     backend()
-    renderAt('/?preset=evening_grid_failure&hour=19')
+    renderAt('/command?preset=evening_grid_failure&hour=19')
     await dashboard()
     const hero = screen.getByRole('region', { name: 'Digital Twin preview' })
     expect(within(hero).getByRole('group', { name: 'Campus energy flows, 19:00–20:00, optimized schedule' })).toBeTruthy()
@@ -175,20 +175,20 @@ describe('Digital Twin hero', () => {
 
   it('opens the clicked node in the twin without solving again', async () => {
     const fetchMock = backend()
-    const router = renderAt('/?preset=evening_grid_failure&hour=18')
+    const router = renderAt('/command?preset=evening_grid_failure&hour=18')
     await dashboard()
     fireEvent.click(within(screen.getByRole('region', { name: 'Digital Twin preview' })).getByRole('button', { name: /^Grid:/ }))
     // /twin is a lazy route: the navigation completes once its module has loaded.
-    expect(await screen.findByRole('table', { name: 'Grid, 18:00–19:00, both schedules' }, PAGE)).toBeTruthy()
+    expect(await screen.findByRole('table', { name: 'Grid, 18:00–19:00, both schedules' }, { timeout: 15_000 })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/twin')
     expect(router.state.location.search).toBe('?preset=evening_grid_failure&view=optimized&hour=18&node=grid')
     // The twin reads the same cached result.
     expect(runBodies(fetchMock)).toEqual(['{"preset":"evening_grid_failure"}'])
-  })
+  }, 30_000)
 
   it('moves the hour with playback controls shared with the twin', async () => {
     backend()
-    const router = renderAt('/?preset=evening_grid_failure&hour=18')
+    const router = renderAt('/command?preset=evening_grid_failure&hour=18')
     await dashboard()
     fireEvent.change(screen.getByLabelText('Hour shown in the twin'), { target: { value: '20' } })
     expect(new URLSearchParams(router.state.location.search).get('hour')).toBe('20')
@@ -200,20 +200,21 @@ describe('Digital Twin hero', () => {
 describe('schedule and scenario switching', () => {
   it('switches every section to the baseline schedule and keeps it in the URL', async () => {
     backend()
-    const router = renderAt('/?preset=evening_grid_failure&hour=20')
+    const router = renderAt('/command?preset=evening_grid_failure&hour=20')
     await dashboard()
     fireEvent.click(screen.getByRole('radio', { name: 'Baseline' }))
     expect(router.state.location.search).toContain('view=baseline')
     expect(screen.getByRole('group', { name: 'Campus energy flows, 20:00–21:00, baseline schedule' })).toBeTruthy()
-    expect(screen.getByText(/Baseline schedule\. Click an hour/)).toBeTruthy()
+    expect(screen.getByText(/in the baseline schedule\. A campus-wide total/)).toBeTruthy()
     // The baseline discharged 50 kW at 20:00 in the fixture.
-    const readout = screen.getByLabelText('Selected hour, 20:00–21:00')
-    expect(within(readout).getByText('0 kWh, discharging 50.0 kW')).toBeTruthy()
+    const inspector = screen.getByRole('table', { name: 'Dispatch, 20:00–21:00, both schedules' })
+    const row = within(inspector).getByRole('rowheader', { name: /Battery discharging/ }).closest('tr') as HTMLElement
+    expect(within(row).getAllByRole('cell')[0].textContent).toBe('50.0 kW')
   })
 
   it('runs a newly selected preset and resets the hour to its first outage', async () => {
     const fetchMock = backend()
-    const router = renderAt('/')
+    const router = renderAt('/command')
     await dashboard()
     fireEvent.change(screen.getByLabelText('Scenario'), { target: { value: 'evening_grid_failure' } })
     expect(router.state.location.search).toContain('preset=evening_grid_failure')
@@ -225,7 +226,7 @@ describe('schedule and scenario switching', () => {
 describe('resilience snapshot', () => {
   it('summarises load service from the same run and links to the Resilience Center in context', async () => {
     backend()
-    renderAt('/?preset=evening_grid_failure&hour=18')
+    renderAt('/command?preset=evening_grid_failure&hour=18')
     await dashboard()
     const snapshot = screen.getByRole('heading', { name: 'Resilience snapshot' }).closest('section') as HTMLElement
     expect(within(snapshot).getByText('Critical load protected')).toBeTruthy()
@@ -240,26 +241,25 @@ describe('resilience snapshot', () => {
   })
 })
 
-describe('energy performance overview', () => {
-  it('offers the energy balance, battery, tariff and carbon views', async () => {
+describe('the day, hour by hour', () => {
+  it('draws supply and use for every hour and inspects the selected one', async () => {
     backend()
-    renderAt('/?preset=evening_grid_failure&hour=18')
+    renderAt('/command?preset=evening_grid_failure&hour=18')
     await dashboard()
-    const chart = screen.getByRole('radiogroup', { name: 'Energy chart' })
-    expect(within(chart).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Energy', 'Battery', 'Tariff', 'Carbon'])
-    expect(screen.getByText(/does not show which source supplied which building/)).toBeTruthy()
-    fireEvent.click(within(chart).getByRole('radio', { name: 'Tariff' }))
-    expect(document.querySelector('[data-chart-mode]')?.getAttribute('data-chart-mode')).toBe('tariff')
-    const readout = screen.getByLabelText('Selected hour, 18:00–19:00')
-    expect(within(readout).getByText('Outage')).toBeTruthy()
-    expect(within(readout).getByText('200.0 kW')).toBeTruthy()
+    const board = screen.getByRole('region', { name: 'The day, hour by hour' })
+    expect(within(board).getByText(/does not show which source supplied which building/)).toBeTruthy()
+    const slider = within(board).getByRole('slider', { name: 'Hour on the dispatch board' })
+    expect(slider.getAttribute('aria-valuetext')).toBe('18:00–19:00')
+    fireEvent.keyDown(slider, { key: 'ArrowRight' })
+    expect(within(board).getByRole('table', { name: 'Dispatch, 19:00–20:00, both schedules' })).toBeTruthy()
+    expect(within(board).getByText('Grid outage')).toBeTruthy()
   })
 })
 
 describe('optimization summary', () => {
   it('leads with operational warnings, groups metric trade-offs, and shows stages and assumptions', async () => {
     backend()
-    renderAt('/?preset=evening_grid_failure')
+    renderAt('/command?preset=evening_grid_failure')
     await dashboard()
     const summary = screen.getByRole('heading', { name: 'Optimization summary' }).closest('section') as HTMLElement
     expect(within(summary).getByText('Operational notes (1)')).toBeTruthy()
@@ -274,29 +274,30 @@ describe('optimization summary', () => {
 })
 
 describe('workspace navigation', () => {
+  const mainNav = () => screen.getAllByRole('navigation', { name: 'Main' })[0]
+
   it('links every workspace and carries the context into the Twin and Resilience Center', async () => {
     backend()
-    renderAt('/?preset=evening_grid_failure&view=baseline&hour=19')
+    renderAt('/command?preset=evening_grid_failure&view=baseline&hour=19')
     await dashboard()
-    const nav = screen.getByRole('navigation', { name: 'Workspaces' })
-    const link = (name: RegExp) => within(nav).getByRole('link', { name })
+    const link = (name: RegExp) => within(mainNav()).getByRole('link', { name })
     expect(link(/^Command Center/).getAttribute('aria-current')).toBe('page')
     expect(link(/^Digital Twin/).getAttribute('href')).toBe('/twin?preset=evening_grid_failure&view=baseline&hour=19')
     expect(link(/^Resilience Center/).getAttribute('href')).toBe('/resilience?preset=evening_grid_failure&view=baseline&hour=19')
     expect(link(/^Optimization Studio/).getAttribute('href')).toBe('/studio')
-    expect(within(link(/^Optimization Studio/)).queryByText('Planned')).toBeNull()
-    expect(within(link(/^Analytics/)).queryByText('Planned')).toBeNull()
-    expect(within(link(/^Digital Twin/)).queryByText('Planned')).toBeNull()
+    expect(link(/^Analytics/).getAttribute('href')).toBe('/analytics?preset=evening_grid_failure&view=baseline&hour=19')
+    expect(link(/^Copilot/).getAttribute('href')).toBe('/copilot?preset=evening_grid_failure&view=baseline&hour=19')
   })
 
   it('opens the Resilience Center on the same preset without solving again', async () => {
     const fetchMock = backend()
-    const router = renderAt('/?preset=evening_grid_failure&hour=19')
+    const router = renderAt('/command?preset=evening_grid_failure&hour=19')
     await dashboard()
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspaces' })).getByRole('link', { name: /^Resilience Center/ }))
-    expect(await screen.findByRole('heading', { name: 'Why critical load comes first' }, PAGE)).toBeTruthy()
+    fireEvent.click(within(mainNav()).getByRole('link', { name: /^Resilience Center/ }))
+    expect(await screen.findByRole('heading', { name: 'Why critical load comes first' }, { timeout: 15_000 })).toBeTruthy()
+    // The link carries the full context the Command Center resolved, schedule included.
     expect(router.state.location.search).toBe('?preset=evening_grid_failure&view=optimized&hour=19')
     // The Resilience Center also runs the other presets for its outcome pills; the selected one is not solved twice.
     expect(runBodies(fetchMock).filter((body) => body === '{"preset":"evening_grid_failure"}')).toHaveLength(1)
-  })
+  }, 30_000)
 })

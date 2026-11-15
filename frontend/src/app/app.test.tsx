@@ -52,7 +52,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('routing and shell', () => {
   it.each([
-    ['/', 'Command Center'],
+    ['/command', 'Command Center'],
     ['/twin', 'Digital Twin'],
     ['/studio', 'Optimization Studio'],
     ['/resilience', 'Resilience Center'],
@@ -70,12 +70,13 @@ describe('routing and shell', () => {
 
   it('navigates between workspaces from the sidebar', async () => {
     stubBackend(healthy)
-    const router = renderAt('/')
+    const router = renderAt('/command')
     await screen.findByRole('heading', { level: 1, name: 'Command Center' }, PAGE)
     fireEvent.click(within(desktopNav()).getByRole('link', { name: 'Resilience Center' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'Resilience Center' }, PAGE)).toBeTruthy()
+    // The Resilience route is lazily loaded; its first compile in the test runner can take longer.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Resilience Center' }, { timeout: 15_000 })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/resilience')
-  })
+  }, 30_000)
 
   it('shows a not-found page for unknown addresses', async () => {
     stubBackend(healthy)
@@ -100,7 +101,7 @@ describe('backend connection indicator', () => {
 describe('Command Center (Phase 4.3: runs the selected preset on first load)', () => {
   it('runs preset A once on first load and shows only what the backend returned', async () => {
     const fetchMock = stubBackend(healthy)
-    renderAt('/')
+    renderAt('/command')
     await screen.findByRole('heading', { level: 1, name: 'Command Center' }, PAGE)
     expect(await screen.findByRole('region', { name: 'Energy performance indicators' }, PAGE)).toBeTruthy()
     const runs = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run'))
@@ -115,7 +116,7 @@ describe('Command Center (Phase 4.3: runs the selected preset on first load)', (
         ? { status: 422, body: { detail: { code: 'optimization_infeasible', message: 'The scenario is infeasible.', diagnostics: ['Hour 18: grid outage.'] } } }
         : healthy(url, init),
     )
-    renderAt('/')
+    renderAt('/command')
     expect(await screen.findByText('No feasible schedule', {}, PAGE)).toBeTruthy()
     expect(screen.getByText('Hour 18: grid outage.')).toBeTruthy()
     expect(screen.queryByText('Proven optimal')).toBeNull()
@@ -125,8 +126,7 @@ describe('Command Center (Phase 4.3: runs the selected preset on first load)', (
 describe('Resilience Center (Phase 4.1: replaces the Phase 4.0 placeholder)', () => {
   it('is reachable from the shell and loads the selected preset from the backend', async () => {
     stubBackend(healthy)
-    renderAt('/resilience')
-    // testPresets contains normal_day and extended_grid_failure; the page opens on the latter.
+    renderAt('/resilience?preset=extended_grid_failure')
     const selected = await screen.findByRole('radio', { name: /Test preset C/ }, PAGE)
     expect(selected.getAttribute('aria-checked')).toBe('true')
     expect(await screen.findByRole('heading', { name: 'Why critical load comes first' }, PAGE)).toBeTruthy()

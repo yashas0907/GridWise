@@ -62,7 +62,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'rounded-[4px] font-medium transition-colors duration-150',
+              'touch-target rounded-[4px] font-medium transition-colors duration-150',
               size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm',
               selected ? 'bg-surface-700 text-fg' : 'text-fg-muted hover:text-fg',
             )}

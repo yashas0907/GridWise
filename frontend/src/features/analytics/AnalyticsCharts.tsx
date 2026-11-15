@@ -103,7 +103,7 @@ function MoneyChart({ kind, run, view, hour, onHour }: AnalyticsChartProps & { k
         {!cost && (
           <YAxis yAxisId="right" orientation="right" width={40} tick={axisTick} tickLine={false} axisLine={false} domain={[0, 'auto']} tickFormatter={(v: number) => formatNumber(v, 2)} />
         )}
-        <Tooltip cursor={{ fill: 'rgba(148,163,184,0.06)' }} content={(props) => <MoneyTooltip kind={kind} row={props.payload?.[0]?.payload as HourlyMoneyRow | undefined} />} />
+        <Tooltip cursor={{ fill: 'var(--chart-hover-fill)' }} content={(props) => <MoneyTooltip kind={kind} row={props.payload?.[0]?.payload as HourlyMoneyRow | undefined} />} />
         <Bar yAxisId="left" dataKey={cost ? 'baselineCostInr' : 'baselineCarbonKg'} name="Baseline" fill={`url(#${HATCH_ID})`} stroke={CHART_COLORS.tariff} strokeWidth={0.5} isAnimationActive={animate} />
         <Bar yAxisId="left" dataKey={cost ? 'optimizedCostInr' : 'optimizedCarbonKg'} name="Optimized" fill={ENERGY_COLORS.grid} fillOpacity={0.85} isAnimationActive={animate} />
         {!cost && (

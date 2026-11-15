@@ -54,7 +54,7 @@ function renderAt(path: string) {
   return router
 }
 
-const explainButton = () => screen.getByRole('button', { name: 'Explain' })
+const explainButton = () => screen.getByRole('button', { name: 'Explain this view' })
 async function openPanel() {
   const button = explainButton()
   await vi.waitFor(() => expect(button.hasAttribute('disabled')).toBe(false), PAGE)
@@ -82,6 +82,10 @@ describe('Copilot workspace', () => {
     // The evidence names the backend fields, and the values are the backend's.
     expect(within(conversation).getAllByText('optimized_metrics.total_billed_cost_inr').length).toBeGreaterThan(0)
     expect(within(conversation).getAllByText('₹61,296').length).toBeGreaterThan(0)
+    // Short answer first: the calculation and the evidence sit in one closed "Show working".
+    const working = within(conversation).getByText(/^Show working:/).closest('details') as HTMLDetailsElement
+    expect(working.open).toBe(false)
+    expect(within(working).getByRole('region', { name: 'How it is calculated' })).toBeTruthy()
     expect(runBodies(fetchMock)).toEqual(['{"preset":"normal_day"}'])
   })
 

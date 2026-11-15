@@ -1,4 +1,4 @@
-import { API_BASE_URL, REQUEST_TIMEOUT_MS } from './config'
+import { API_BASE_URL, API_LABEL, REQUEST_TIMEOUT_MS } from './config'
 import { ApiError, normalizeErrorResponse } from './errors'
 import type {
   CampusScenario,
@@ -57,7 +57,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (signal?.aborted && isAbortError(error)) throw error
     throw new ApiError({
       kind: 'network',
-      message: `Cannot reach the GridWise backend at ${API_BASE_URL}. Check that it is running and that CORS allows this origin.`,
+      message: `Cannot reach the GridWise backend at ${API_LABEL}. Check that it is running and that CORS allows this origin.`,
     })
   } finally {
     clearTimeout(timer)

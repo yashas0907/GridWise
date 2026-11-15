@@ -15,6 +15,11 @@ export function topicGroups(target: CopilotTarget): TopicGroup[] {
   const at = formatHour(target.context.hour)
   return [
     {
+      id: 'start',
+      label: 'Getting started',
+      questions: ['What does GridWise do?', 'How do I use the Digital Twin?', 'What are the limitations and assumptions?'],
+    },
+    {
       id: 'hour',
       label: 'This hour',
       questions: [`Why did the battery charge or discharge at ${at}?`, `What happens during ${at}?`],
@@ -22,9 +27,9 @@ export function topicGroups(target: CopilotTarget): TopicGroup[] {
     {
       id: 'cost',
       label: 'Cost and peak',
-      questions: ['Why did the bill change?', 'Why is the peak what it is?'],
+      questions: ['Why did the bill change?', 'Why is the peak what it is?', 'What is a demand charge?'],
     },
-    { id: 'carbon', label: 'Carbon', questions: ['Why is the optimized carbon result different?'] },
+    { id: 'solar', label: 'Solar and carbon', questions: ['How much solar was used?', 'Why is the optimized carbon result different?'] },
     {
       id: 'resilience',
       label: 'Resilience',

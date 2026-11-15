@@ -5,9 +5,9 @@ import { cn } from './cn'
 import { isNegligibleChange } from './delta'
 
 const TONE = {
-  improved: 'text-emerald bg-emerald/10',
-  worsened: 'text-danger bg-danger/10',
-  unchanged: 'text-fg-muted bg-surface-700',
+  improved: 'text-emerald',
+  worsened: 'text-danger',
+  unchanged: 'text-fg-muted',
 } as const
 
 const VERDICT_TEXT = {
@@ -49,7 +49,7 @@ export function DeltaBadge({ comparison, formatAbsolute, display = 'percent', cl
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular',
+        'inline-flex items-center gap-0.5 text-[13px] font-semibold tabular',
         TONE[verdict],
         className,
       )}

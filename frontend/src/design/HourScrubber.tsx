@@ -35,7 +35,7 @@ export function HourScrubber({
         aria-label="Previous hour"
         disabled={hour <= 0}
         onClick={() => onChange(clamp(hour - 1))}
-        className="rounded-control border border-line p-1 text-fg-muted hover:text-fg disabled:opacity-40"
+        className="touch-square rounded-control border border-control p-1 text-fg-muted hover:text-fg disabled:opacity-40"
       >
         <ChevronLeft aria-hidden size={16} />
       </button>
@@ -53,7 +53,7 @@ export function HourScrubber({
           value={hour}
           aria-valuetext={formatHourRange(hour)}
           onChange={(event) => onChange(clamp(Number(event.target.value)))}
-          className="block w-full accent-cyan"
+          className="block w-full accent-accent"
         />
         <div aria-hidden className="mt-1 grid grid-cols-24 gap-px">
           {HOURS.map((h) => (
@@ -79,7 +79,7 @@ export function HourScrubber({
         aria-label="Next hour"
         disabled={hour >= 23}
         onClick={() => onChange(clamp(hour + 1))}
-        className="rounded-control border border-line p-1 text-fg-muted hover:text-fg disabled:opacity-40"
+        className="touch-square rounded-control border border-control p-1 text-fg-muted hover:text-fg disabled:opacity-40"
       >
         <ChevronRight aria-hidden size={16} />
       </button>

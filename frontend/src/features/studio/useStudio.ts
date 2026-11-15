@@ -32,6 +32,8 @@ export interface Submission {
   /** The control values that were submitted (the draft may move on). */
   controls: StudioControls
   key: string
+  /** When this browser sent the run (its own clock), for the "last run" line. */
+  ranAt: number
 }
 
 /**
@@ -122,6 +124,10 @@ export function useStudio() {
     setControl<K extends ControlKey>(key: K, value: StudioControls[K]) {
       writeOverrides({ ...overrides, [key]: value })
     },
+    /** Applies several controls at once (a starting point), on top of the current draft. */
+    applyControls(changes: Overrides) {
+      writeOverrides({ ...overrides, ...changes })
+    },
     resetControl(key: ControlKey) {
       const next = { ...overrides }
       delete next[key]
@@ -145,7 +151,7 @@ export function useStudio() {
     },
     run() {
       if (!canRun || !draftRequest || !draftKey || !draft) return
-      setSubmission({ baseId, request: draftRequest, changes, controls: draft, key: draftKey })
+      setSubmission({ baseId, request: draftRequest, changes, controls: draft, key: draftKey, ranAt: Date.now() })
       writeParams({ hour: null })
     },
   }

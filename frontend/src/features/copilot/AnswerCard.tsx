@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { cn, StatusPill } from '../../design'
 import { CONSIDERATION_NOTE, type Answer } from './engine/answer'
 import { contextLabel, sameContext, type ContextSnapshot } from './engine/context'
+import { EvidenceVisual } from './EvidenceVisual'
 import { formatEvidence, isEvidence, type Evidence, type EvidenceCategory, type Segment } from './engine/evidence'
 
 const CATEGORY_LABEL: Record<EvidenceCategory, string> = {
@@ -70,7 +71,7 @@ export function EvidenceList({ evidence, className }: { evidence: Evidence[]; cl
             <span className={cn('text-xs font-medium text-fg', e.unit !== 'text' && 'tabular')}>{formatEvidence(e)}</span>
           </div>
           <div className="mt-1 flex flex-wrap items-start gap-x-2 gap-y-1 text-[11px] leading-relaxed text-fg-subtle">
-            <span className="shrink-0 rounded-full border border-line px-1.5">{CATEGORY_LABEL[e.category]}</span>
+            <span className="shrink-0 rounded-control border border-line px-1.5">{CATEGORY_LABEL[e.category]}</span>
             <code className="min-w-0 break-all font-mono">{evidenceSource(e, byId)}</code>
           </div>
         </li>
@@ -110,7 +111,9 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const earlier = current !== null && !sameContext(answer.context, current)
   const status = STATUS[answer.status]
-  const sections = SECTIONS.filter((section) => answer[section.key].length > 0)
+  // Facts, suggestions and limitations stay visible; only the working folds away.
+  const sections = SECTIONS.filter((section) => section.key !== 'math' && answer[section.key].length > 0)
+  const math = answer.math
 
   return (
     <article aria-labelledby={`${id}-title`} className="space-y-3">
@@ -125,11 +128,11 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
         className={cn(
           'rounded-panel border bg-surface-900 p-4',
           answer.status === 'answered' ? 'border-line' : 'border-warning/30',
-          inspected && 'border-cyan/50',
+          inspected && 'border-accent/50',
         )}
       >
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-fg-subtle">
-          <span className="rounded-full border border-line px-2 py-0.5">{contextLabel(answer.context)}</span>
+          <span className="rounded-control border border-line px-2 py-0.5">{contextLabel(answer.context)}</span>
           {earlier && (
             <span className="inline-flex items-center gap-1 text-warning">
               <History aria-hidden size={12} />
@@ -146,11 +149,23 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
           <Segments segments={answer.summary} />
         </p>
 
+        {answer.status === 'answered' && <EvidenceVisual evidence={answer.evidence} contextHour={answer.context.hour} />}
+
         {sections.map(({ key, title, icon: Icon }) => (
-          <section key={key} aria-label={title} className="mt-4">
-            <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-fg-subtle">
-              <Icon aria-hidden size={13} className={key === 'unavailable' ? 'text-warning' : key === 'considerations' ? 'text-emerald' : 'text-cyan'} />
+          <section
+            key={key}
+            aria-label={title}
+            className={cn(
+              'mt-4',
+              // Facts and suggestions look different: a solid rule for results, a dashed amber frame for advice.
+              key === 'facts' && 'border-l-2 border-accent/50 pl-3',
+              key === 'considerations' && 'rounded-control border border-dashed border-warning/40 bg-warning/[0.03] p-3',
+            )}
+          >
+            <h4 className="flex items-center gap-1.5 text-[13px] font-semibold text-fg-muted">
+              <Icon aria-hidden size={13} className={key === 'unavailable' || key === 'considerations' ? 'text-warning' : 'text-accent'} />
               {title}
+              {key === 'considerations' && <span className="ml-auto rounded-control border border-warning/40 px-1.5 py-px text-[10px] font-medium normal-case tracking-normal text-warning">Suggestion, not a result</span>}
             </h4>
             {key === 'considerations' && plainNote(answer) && (
               <p className="mt-1 text-xs text-fg-subtle">{CONSIDERATION_NOTE}</p>
@@ -168,11 +183,31 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
           </section>
         ))}
 
-        <details className="group mt-4 rounded-control border border-line bg-ink-950/40">
-          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-fg-muted hover:text-fg">
-            Evidence · {answer.evidence.length} {answer.evidence.length === 1 ? 'value' : 'values'} with their source fields
+        <details className="group mt-4 rounded-control border border-line-strong bg-ink-950/40">
+          <summary className="flex min-h-10 cursor-pointer select-none list-none items-center gap-2 px-3 text-xs font-medium text-fg hover:text-fg [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="text-fg-subtle transition-transform group-open:rotate-90">›</span>
+            Show working: {math.length > 0 ? 'how it is calculated and ' : ''}
+            {answer.evidence.length} evidence {answer.evidence.length === 1 ? 'value' : 'values'} with their source fields
           </summary>
-          <EvidenceList evidence={answer.evidence} className="px-3 pb-3" />
+          {math.length > 0 && (
+            <section aria-label="How it is calculated" className="px-3 pt-1">
+              <h4 className="flex items-center gap-1.5 text-[13px] font-semibold text-fg-muted">
+                <Calculator aria-hidden size={13} className="text-accent" />
+                How it is calculated
+              </h4>
+              <ul className="mt-1.5 space-y-1.5 text-sm leading-relaxed text-fg-muted">
+                {math.map((segments, index) => (
+                  <li key={index} className="flex gap-2">
+                    <span aria-hidden className="mt-2 size-1 shrink-0 rounded-full bg-fg-subtle" />
+                    <span className="min-w-0">
+                      <Segments segments={segments} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <EvidenceList evidence={answer.evidence} className="px-3 pb-3 pt-2" />
         </details>
 
         {(answer.links.length > 0 || onInspect) && (
@@ -182,7 +217,7 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
                 key={link.to + link.label}
                 to={link.to}
                 onClick={onNavigate}
-                className="inline-flex items-center gap-1 rounded-control border border-line px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+                className="inline-flex items-center gap-1 rounded-control border border-line-strong px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg"
               >
                 {link.label}
                 <ArrowUpRight aria-hidden size={13} />
@@ -193,7 +228,7 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
                 type="button"
                 onClick={onInspect}
                 aria-pressed={inspected}
-                className="hidden items-center gap-1 rounded-control border border-line px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg xl:inline-flex"
+                className="hidden items-center gap-1 rounded-control border border-line-strong px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg xl:inline-flex"
               >
                 Show evidence in the side pane
               </button>
@@ -210,7 +245,7 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
                   key={question}
                   type="button"
                   onClick={() => onAsk(question)}
-                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-800 px-2.5 py-1 text-left text-xs text-fg-muted transition-colors hover:border-cyan/40 hover:text-fg"
+                  className="inline-flex items-center gap-1 rounded-control border border-line-strong bg-surface-800 px-2.5 py-1 text-left text-xs text-fg-muted transition-colors hover:border-accent/40 hover:text-fg"
                 >
                   <CornerDownRight aria-hidden size={12} className="shrink-0" />
                   {question}

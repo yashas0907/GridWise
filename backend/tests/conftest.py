@@ -1,5 +1,10 @@
 """Shared pytest fixtures."""
 
+import os
+
+# Solve in-process in tests; tests/test_solver_pool.py covers the worker-process path.
+os.environ.setdefault("GRIDWISE_SOLVER_ISOLATION", "inline")
+
 import pytest
 from fastapi.testclient import TestClient
 

@@ -1,6 +1,6 @@
 import { SendHorizontal, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
-import { cn, useReducedMotion } from '../../design'
+import { cn, PRIMARY_BUTTON, useReducedMotion } from '../../design'
 import { AnswerCard } from './AnswerCard'
 import { useCopilot, type CopilotTarget } from './copilotStore'
 import { plainText } from './engine/evidence'
@@ -88,12 +88,12 @@ export function Conversation({ target, intro, onNavigate, inspectedId, onInspect
             autoComplete="off"
             placeholder={target ? 'For example: why did the bill change?' : 'Waiting for results…'}
             aria-describedby={`${id}-hint`}
-            className="min-w-0 flex-1 rounded-control border border-line bg-ink-950 px-3 py-2 text-sm text-fg placeholder:text-fg-subtle disabled:opacity-60"
+            className="min-w-0 flex-1 rounded-control border border-line-strong bg-ink-950 px-3 py-2 text-sm text-fg placeholder:text-fg-subtle disabled:opacity-60"
           />
           <button
             type="submit"
             disabled={!target || draft.trim() === ''}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-control bg-cyan px-3 py-2 text-sm font-medium text-ink-950 transition-opacity disabled:opacity-40"
+            className={cn(PRIMARY_BUTTON, 'shrink-0')}
           >
             <SendHorizontal aria-hidden size={15} />
             Ask
@@ -129,7 +129,7 @@ export function QuestionButtons({ questions, onAsk, disabled }: { questions: str
             type="button"
             disabled={disabled}
             onClick={() => onAsk(question)}
-            className="rounded-full border border-line bg-surface-800 px-2.5 py-1 text-left text-xs text-fg-muted transition-colors hover:border-cyan/40 hover:text-fg disabled:opacity-50"
+            className="rounded-control border border-line-strong bg-surface-800 px-2.5 py-1 text-left text-xs text-fg-muted transition-colors hover:border-accent/40 hover:text-fg disabled:opacity-50"
           >
             {question}
           </button>

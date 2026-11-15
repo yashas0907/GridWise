@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CampusScenario, OptimizationRunRequest } from '../../api/types'
@@ -112,6 +112,62 @@ describe('draft and run', () => {
     expect(runBodies(fetchMock).filter((body) => body.scenario)).toHaveLength(1)
     expect((runButton() as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('Running…')).toBeTruthy()
+  })
+
+  it('a starting point fills in existing inputs, opens their group and runs nothing', async () => {
+    const fetchMock = backend()
+    renderAt('/studio')
+    await ready()
+    const before = runBodies(fetchMock).length
+    fireEvent.click(screen.getByRole('button', { name: /^Evening grid outage/ }))
+    expect(screen.getByRole('button', { name: /^Evening grid outage/ }).getAttribute('aria-pressed')).toBe('true')
+    // The change shows up like a manual edit: a chip in the run bar that resets it.
+    expect(within(screen.getByRole('list', { name: 'Changed inputs' })).getByRole('button', { name: /^Grid outage hours: .* Reset to base$/ })).toBeTruthy()
+    expect(runBodies(fetchMock)).toHaveLength(before)
+    // A collapsed group opens when a starting point changes one of its inputs.
+    fireEvent.click(screen.getByRole('button', { name: /^Price carbon higher/ }))
+    expect(screen.getByRole('button', { name: /^Optimization objectives/ }).getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('on stacked layouts, Run brings the results into view, focuses them and confirms completion', async () => {
+    backend()
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    renderAt('/studio')
+    await ready()
+    fireEvent.click(runButton())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 120)))
+    const results = screen.getByRole('region', { name: 'Results' })
+    expect(scrolled).toHaveBeenCalled()
+    expect(document.activeElement).toBe(results)
+    await screen.findByRole('region', { name: 'Energy performance indicators' }, PAGE)
+    expect(screen.getByText(/Run complete\. The results show this exact draft/)).toBeTruthy()
+    // The sticky run bar says when the shown results ran and with what (this browser's clock).
+    expect(screen.getByText(/^Last run \d\d:\d\d.* \(this browser\): the base scenario, unchanged\.$/)).toBeTruthy()
+    // The jump stays available for later visits to the results.
+    scrolled.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'View results' }))
+    expect(scrolled).toHaveBeenCalledTimes(1)
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+  })
+
+  it('side by side, Run never scrolls the page', async () => {
+    backend()
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = scrolled
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: query === '(min-width: 1280px)' })) as typeof window.matchMedia
+    try {
+      renderAt('/studio')
+      await ready()
+      fireEvent.click(runButton())
+      await act(() => new Promise((resolve) => setTimeout(resolve, 120)))
+      await screen.findByRole('region', { name: 'Energy performance indicators' }, PAGE)
+      expect(scrolled).not.toHaveBeenCalled()
+    } finally {
+      window.matchMedia = original
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
   })
 
   it('runs the base unchanged as the shared preset request, without a second comparison run', async () => {

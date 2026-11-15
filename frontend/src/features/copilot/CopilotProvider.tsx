@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { presetRunRequest, queryKeys } from '../../api/queries'
 import type { OptimizationRunResponse, PresetId } from '../../api/types'
 import { CopilotContext, type CopilotState, type CopilotTarget } from './copilotStore'
@@ -13,6 +13,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient()
   const [registered, setRegistered] = useState<{ target: CopilotTarget; owner: symbol } | null>(null)
   const [studioRun, setStudioRunState] = useState<CopilotTarget | null>(null)
+  const lastAnswer = useRef<Answer | null>(null)
   const [answers, setAnswers] = useState<Answer[]>([])
   const [panelOpen, setPanelOpen] = useState(false)
 
@@ -31,7 +32,9 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
         const cached = client.getQueryData<OptimizationRunResponse>(queryKeys.run(presetRunRequest(id)))
         if (cached) presetRuns[id] = cached
       }
-      const answer = answerQuestion(question, { run: target.run, context: target.context, presetRuns })
+      // The last answer gives short follow-ups ("and at 20:00?") their topic.
+      const answer = answerQuestion(question, { run: target.run, context: target.context, presetRuns }, undefined, lastAnswer.current ?? undefined)
+      lastAnswer.current = answer
       setAnswers((previous) => [...previous, answer].slice(-MAX_ANSWERS))
       return answer
     },
@@ -44,7 +47,10 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
       studioRun,
       answers,
       ask,
-      clear: () => setAnswers([]),
+      clear: () => {
+        lastAnswer.current = null
+        setAnswers([])
+      },
       register,
       setStudioRun: setStudioRunState,
       panelOpen,

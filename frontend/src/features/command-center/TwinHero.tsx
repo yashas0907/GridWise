@@ -5,9 +5,10 @@ import { StatusPill, useMediaQuery, useReducedMotion } from '../../design'
 import { formatHourRange } from '../../domain/format'
 import type { ScheduleView } from '../../domain/resilience'
 import { dayMarkers, maxFlowKw, twinHour } from '../../domain/twin'
-import { NARROW, WIDE, WIDE_LAYOUT_QUERY } from '../twin/layout'
+import { WIDE_LAYOUT_QUERY } from '../twin/layout'
 import { TwinLegend } from '../twin/TwinLegend'
-import { TwinMap } from '../twin/TwinMap'
+import { CampusRig } from '../campus/CampusRig'
+import { HourRail } from './HourRail'
 import { TwinTimeline } from '../twin/TwinTimeline'
 import { usePlayback } from '../twin/usePlayback'
 
@@ -42,7 +43,7 @@ export function TwinHero({ run, view, hour, setHour, search, scenarioLabel }: Tw
   return (
     <section
       aria-label="Digital Twin preview"
-      className="min-w-0 rounded-hero border border-line bg-surface-800/60 shadow-[inset_0_1px_0_rgb(255_255_255/0.03)]"
+      className="min-w-0 overflow-hidden viewport rounded-hero border border-line bg-night"
     >
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
@@ -58,7 +59,7 @@ export function TwinHero({ run, view, hour, setHour, search, scenarioLabel }: Tw
           {search !== null && (
             <Link
               to={`/twin${search}`}
-              className="inline-flex items-center gap-1.5 rounded-control border border-cyan/50 px-2.5 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-cyan/10"
+              className="touch-target inline-flex items-center gap-1.5 rounded-control border border-accent/50 px-2.5 py-1.5 text-xs font-medium text-fg transition-colors hover:bg-accent/10"
             >
               Open in Digital Twin
               <ArrowUpRight aria-hidden size={14} />
@@ -66,20 +67,24 @@ export function TwinHero({ run, view, hour, setHour, search, scenarioLabel }: Tw
           )}
         </div>
       </header>
-      <div className="px-5 pt-3">
-        <TwinLegend maxKw={maxKw} detail={false} />
-      </div>
-      <div className="mx-auto max-w-[1040px] px-2 pt-1 sm:px-4">
-        <TwinMap
-          data={data}
-          layout={wide ? WIDE : NARROW}
-          maxKw={maxKw}
-          animate={!reducedMotion}
-          selected={null}
-          onSelect={(id) => {
-            if (search !== null) navigate(`/twin${search}${search ? '&' : '?'}node=${id}`)
-          }}
-        />
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0">
+          <CampusRig
+            data={data}
+            maxKw={maxKw}
+            animate={!reducedMotion}
+            layout={wide ? 'wide' : 'narrow'}
+            onSelect={search !== null ? (id) => navigate(`/twin${search}${search ? '&' : '?'}node=${id}`) : undefined}
+            label={`Campus energy flows, ${formatHourRange(hour)}, ${view} schedule`}
+            className="block h-auto w-full select-none"
+          />
+          <div className="px-5 pb-4">
+            <TwinLegend maxKw={maxKw} detail={false} />
+          </div>
+        </div>
+        <aside aria-label="This hour, both schedules" className="border-t border-line bg-surface-900/60 p-5 lg:border-l lg:border-t-0">
+          <HourRail run={run} hour={hour} view={view} />
+        </aside>
       </div>
       <div className="border-t border-line px-5 py-4">
         <TwinTimeline

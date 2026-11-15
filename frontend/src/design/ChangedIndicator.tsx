@@ -17,8 +17,8 @@ interface ChangedIndicatorProps {
 export function ChangedIndicator({ baseText, onReset, label, className }: ChangedIndicatorProps) {
   return (
     <span className={cn('inline-flex items-center gap-1.5', className)}>
-      <span className="inline-flex items-center gap-1 rounded-full bg-cyan/10 px-1.5 py-0.5 text-[11px] font-medium text-cyan" title={`Base: ${baseText}`}>
-        <span aria-hidden className="size-1.5 rounded-full bg-cyan" />
+      <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-accent" title={`Base: ${baseText}`}>
+        <span aria-hidden className="size-1.5 rounded-full bg-accent" />
         Changed
         <span className="sr-only">, base value {baseText}</span>
       </span>

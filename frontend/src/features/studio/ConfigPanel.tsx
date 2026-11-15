@@ -3,12 +3,14 @@ import { useId, useState, type ReactNode } from 'react'
 import type { CampusScenario } from '../../api/types'
 import { cn, Panel } from '../../design'
 import { ControlField } from './ControlField'
+import { StartingPoints } from './StartingPoints'
 import {
   CONTROL_SPECS,
   GROUPS,
   inputSummary,
   type ControlGroup,
   type ControlKey,
+  type Overrides,
   type StudioControls,
   type ValidationErrors,
 } from './studioModel'
@@ -23,7 +25,12 @@ interface ConfigPanelProps {
   onChange: <K extends ControlKey>(key: K, value: StudioControls[K]) => void
   /** The scenario the draft would send, for the input summary. */
   draftScenario: CampusScenario | null
+  /** Applies a starting point's controls to the draft. */
+  onApply: (changes: Overrides) => void
 }
+
+/** Open on arrival: the inputs most experiments start with. The rest open on request. */
+const OPEN_GROUPS = new Set<ControlGroup>(['solar', 'battery', 'grid'])
 
 /** The real objective, as the backend computes it. No other objective controls exist. */
 function ObjectiveExplainer({ loadShedding }: { loadShedding: boolean }) {
@@ -62,13 +69,15 @@ function Group({
   children: ReactNode
   collapsible?: boolean
 }) {
-  const [open, setOpen] = useState(!collapsible)
+  // A collapsed group with changes (a shared link, a starting point) opens so they are visible.
+  const [open, setOpen] = useState(!collapsible || changed > 0)
+  const shown = open || changed > 0
   const id = useId()
   const heading = (
     <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
       <span className="text-[15px] font-semibold text-fg">{title}</span>
       {changed > 0 && (
-        <span className="rounded-full bg-cyan/10 px-1.5 py-0.5 text-[11px] font-medium text-cyan tabular">
+        <span className="rounded-full bg-accent/10 px-1.5 py-0.5 text-[11px] font-medium text-accent tabular">
           {changed} changed
         </span>
       )}
@@ -81,13 +90,13 @@ function Group({
           <h3 id={`${id}-title`}>
             <button
               type="button"
-              aria-expanded={open}
+              aria-expanded={shown}
               aria-controls={`${id}-body`}
               onClick={() => setOpen(!open)}
               className="flex w-full items-center gap-2 text-left"
             >
               {heading}
-              <ChevronDown aria-hidden size={16} className={cn('shrink-0 text-fg-subtle transition-transform', open && 'rotate-180')} />
+              <ChevronDown aria-hidden size={16} className={cn('shrink-0 text-fg-subtle transition-transform', shown && 'rotate-180')} />
             </button>
           </h3>
         ) : (
@@ -95,21 +104,22 @@ function Group({
         )}
         <p className="mt-0.5 text-xs text-fg-subtle">{summary}</p>
       </header>
-      <div id={`${id}-body`} hidden={!open} className="space-y-5 px-4 pb-4 pt-4">
+      <div id={`${id}-body`} hidden={!shown} className="space-y-5 px-4 pb-4 pt-4">
         {children}
       </div>
     </section>
   )
 }
 
-/** Every Studio control, grouped; Advanced starts collapsed. */
-export function ConfigPanel({ draft, base, changes, errors, serverErrors, onChange, draftScenario }: ConfigPanelProps) {
+/** Starting points, then every Studio control, grouped; only the most used groups start open. */
+export function ConfigPanel({ draft, base, changes, errors, serverErrors, onChange, draftScenario, onApply }: ConfigPanelProps) {
   const changedSet = new Set(changes)
   const facts = draftScenario ? inputSummary(draftScenario) : []
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1">
+      <StartingPoints base={base} draft={draft} onApply={onApply} />
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
         {GROUPS.map((group) => {
           const specs = CONTROL_SPECS.filter((spec) => spec.group === group.id)
           return (
@@ -118,7 +128,7 @@ export function ConfigPanel({ draft, base, changes, errors, serverErrors, onChan
               title={group.title}
               summary={group.summary}
               changed={specs.filter((spec) => changedSet.has(spec.key)).length}
-              collapsible={group.id === ('advanced' satisfies ControlGroup)}
+              collapsible={!OPEN_GROUPS.has(group.id)}
             >
               {specs.map((spec) => (
                 <ControlField

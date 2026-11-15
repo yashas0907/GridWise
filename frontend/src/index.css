@@ -1,55 +1,189 @@
 @import "tailwindcss";
 
 /*
- * GridWise design tokens. Every colour in the app comes from here; the energy palette is
- * mirrored in src/domain/energy.ts for charts (a test keeps the two in sync).
+ * GridWise design tokens: the "Dusk" identity. Every colour in the app comes from here; the
+ * energy palette is mirrored in src/domain/energy.ts for charts and the 3D campus.
+ *
+ * Brand: plum-black dusk, warm ivory type, and sun gold as the one signature colour (the story
+ * of GridWise is the sun: when to use it, and when to store it). Data colours sit far apart on
+ * the colour wheel so none can be mistaken for another: ember 20°, gold 39°, sage 81°,
+ * verdigris 174°, violet 257°, orchid 315°, coral 353°.
  */
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  /* Display: Anybody, a variable grotesque with a 50–150% width axis and 100–900 weight. Its
+     condensed heavy caps carry the brand, and its width range drives every cinematic headline
+     transformation (62–125%). Body: Instrument Sans, a refined text grotesque, clear at 12–16 px,
+     with tabular figures for metrics. Campus labels keep Barlow Semi Condensed for its narrow
+     figures. */
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Anybody Variable", "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
-  /* Surfaces, darkest to lightest */
-  --color-ink-950: #070b14;
-  --color-surface-900: #0b1220;
-  --color-surface-800: #111a2c;
-  --color-surface-700: #17233a;
-  --color-surface-600: #1f2e4a;
+  /* Light theme, "Paper": warm paper canvas, near-white plates, plum ink. Token names are kept
+     from the first theme so every component follows: "ink-950" is the canvas, "surface-900"
+     the plate. */
+  --color-ink-950: #f5f0e8;
+  --color-surface-900: #fffcf7;
+  --color-surface-800: #f7f1e8;
+  --color-surface-700: #eee6db;
+  --color-surface-600: #e2d7ca;
 
-  /* Lines */
-  --color-line: rgb(148 163 184 / 0.12);
-  --color-line-strong: rgb(148 163 184 / 0.22);
+  --color-line: #e6dbcf;
+  /* Control borders: at least 3:1 against every surface, so inputs and buttons read as controls. */
+  --color-line-strong: #8c7d88;
+  --color-control: #8c7d88;
 
-  /* Text */
-  --color-fg: #e6edf7;
-  --color-fg-muted: #9aa8bf;
-  --color-fg-subtle: #8090a6;
+  --color-fg: #1d1620;
+  --color-fg-muted: #4e4251;
+  --color-fg-subtle: #665967;
 
-  /* Brand accents: emerald = better / served / optimized, cyan = interactive / focus */
-  --color-emerald: #34d399;
-  --color-cyan: #22d3ee;
+  /* Brand: sun gold for the primary action and brand marks. The edge outlines the gold button
+     on paper, where the fill alone is light. */
+  --color-brand: #e3a436;
+  --color-brand-edge: #9c6a14;
+  --color-on-brand: #1d1620;
 
-  /* Feedback */
-  --color-danger: #f87171;
-  --color-warning: #fbbf24;
+  /* Optimized and better (sage), and the night behind the campus */
+  --color-volt: #3e6a10;
+  --color-emerald: #3e6a10;
+  /* The campus backdrop (2D map and 3D scene): a light, warm site in the light theme. */
+  --color-night: #e9e1d5;
 
-  /* Energy palette: one meaning per colour, everywhere */
-  --color-energy-grid: #60a5fa;
-  --color-energy-solar: #fbbf24;
-  --color-energy-battery: #a78bfa;
-  --color-energy-ev: #22d3ee;
-  --color-energy-critical: #e6edf7;
-  --color-energy-flexible: #94a3b8;
-  --color-energy-unserved-critical: #f87171;
-  --color-energy-unserved-flexible: #fb923c;
+  /* Interaction and selection: plum ink, so no energy colour doubles as a UI state. */
+  --color-accent: #1d1620;
+
+  /* danger = outage and critical loss (coral); warning = caution and shed load (ember). */
+  --color-danger: #ae1638;
+  --color-warning: #a3400e;
+
+  /* Energy, deepened for paper: every hue is at least 4.5:1 on the plate, so it also works as text. */
+  --color-energy-grid: #0b7268;
+  --color-energy-solar: #8a5a00;
+  --color-energy-battery: #6042c6;
+  --color-energy-ev: #a2257b;
+  --color-energy-critical: #1d1620;
+  --color-energy-flexible: #706473;
+  --color-energy-unserved-critical: #d0203f;
+  --color-energy-unserved-flexible: #d0662a;
 
   --radius-control: 6px;
   --radius-panel: 10px;
   --radius-hero: 14px;
 }
 
+/* Chart chrome: rules, labels and empty cells for the custom SVG charts, per theme. */
+:root {
+  --chart-label: #665967;
+  --chart-rule: #ebe2d7;
+  --chart-axis: #a8999f;
+  --chart-empty: #f0e9df;
+  --chart-ev-window: #f6dcec;
+  --chart-ev-window-stroke: #dd9cc9;
+  --chart-baseline: #706473;
+  --chart-select-fill: rgb(29 22 32 / 0.06);
+  --chart-hover-fill: rgb(29 22 32 / 0.04);
+}
+
+/* Dark theme, "Dusk": plum-black, warm ivory type, gold sun, verdigris grid, violet storage,
+   orchid EV, sage for "better", ember for caution, coral for outage. */
+:root[data-theme="dark"] {
+  --color-ink-950: #110d13;
+  --color-surface-900: #18131b;
+  --color-surface-800: #201a23;
+  --color-surface-700: #2a222e;
+  --color-surface-600: #352b3a;
+  --color-line: #2f2734;
+  --color-line-strong: #7a6b80;
+  --color-control: #7a6b80;
+  --color-fg: #f5ede3;
+  --color-fg-muted: #cec2b8;
+  --color-fg-subtle: #a99c94;
+  --color-brand: #f2b544;
+  --color-brand-edge: #f2b544;
+  --color-on-brand: #1a120c;
+  --color-volt: #b2d86b;
+  --color-night: #0c090e;
+  --color-emerald: #b2d86b;
+  --color-accent: #f5ede3;
+  --color-danger: #ff5468;
+  --color-warning: #f0814a;
+  --color-energy-grid: #57bdb2;
+  --color-energy-solar: #f2b544;
+  --color-energy-battery: #a98bf2;
+  --color-energy-ev: #e58bcf;
+  --color-energy-critical: #f5ede3;
+  --color-energy-flexible: #8e8191;
+  --color-energy-unserved-critical: #ff5468;
+  --color-energy-unserved-flexible: #f0814a;
+  --chart-label: #a99c94;
+  --chart-rule: #2a222e;
+  --chart-axis: #4a3f4f;
+  --chart-empty: #1f1922;
+  --chart-ev-window: #2c1428;
+  --chart-ev-window-stroke: #6d2f60;
+  --chart-baseline: #8e8191;
+  --chart-select-fill: rgb(245 237 227 / 0.08);
+  --chart-hover-fill: rgb(245 237 227 / 0.05);
+}
+
+/* The cinematic landing keeps its own copy of the brand tokens. Same identity as the app, but
+   isolated: a change to the workspace tokens cannot alter or break the landing. */
+.landing-root {
+  --color-ink-950: #110d13;
+  --color-surface-900: #18131b;
+  --color-surface-800: #201a23;
+  --color-surface-700: #2a222e;
+  --color-surface-600: #352b3a;
+  --color-line: #2f2734;
+  --color-line-strong: #7a6b80;
+  --color-control: #7a6b80;
+  --color-fg: #f5ede3;
+  --color-fg-muted: #cec2b8;
+  --color-fg-subtle: #a99c94;
+  --color-brand: #f2b544;
+  --color-brand-edge: #f2b544;
+  --color-on-brand: #1a120c;
+  --color-volt: #b2d86b;
+  --color-night: #0c090e;
+  --color-emerald: #b2d86b;
+  --color-accent: #f5ede3;
+  --color-danger: #ff5468;
+  --color-warning: #f0814a;
+  --color-energy-grid: #57bdb2;
+  --color-energy-solar: #f2b544;
+  --color-energy-battery: #a98bf2;
+  --color-energy-ev: #e58bcf;
+  --color-energy-critical: #f5ede3;
+  --color-energy-flexible: #8e8191;
+  --color-energy-unserved-critical: #ff5468;
+  --color-energy-unserved-flexible: #f0814a;
+  --chart-label: #a99c94;
+  --chart-rule: #2a222e;
+  --chart-axis: #4a3f4f;
+  --chart-empty: #1f1922;
+  --chart-ev-window: #2c1428;
+  --chart-ev-window-stroke: #6d2f60;
+  --chart-baseline: #8e8191;
+  --chart-select-fill: rgb(245 237 227 / 0.08);
+  --chart-hover-fill: rgb(245 237 227 / 0.05);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* The campus viewport follows the app theme (2D map and 3D scene included); the landing is
+   always night. */
+.viewport {
+  color: var(--color-fg);
+}
+.landing-root {
+  color: var(--color-fg);
+  color-scheme: dark;
+}
+
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     background-color: var(--color-ink-950);
   }
 
@@ -59,24 +193,30 @@
     background-color: var(--color-ink-950);
     color: var(--color-fg);
     font-family: var(--font-sans);
-    font-feature-settings: "cv11", "ss01";
+    font-feature-settings: "kern", "lnum";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   ::selection {
-    background-color: rgb(34 211 238 / 0.28);
+    background-color: rgb(242 181 68 / 0.32);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-cyan);
+    outline: 2px solid var(--color-fg);
     outline-offset: 2px;
     border-radius: 4px;
   }
 
   /* Numbers line up in every table, tile and chart label. */
   .tabular {
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
   }
 }
 
@@ -103,13 +243,48 @@
   animation: twin-flow 1.1s linear infinite;
 }
 
+/* Campus rig: the switchyard breathes, an open breaker flickers. Stopped by reduced motion. */
+@keyframes rig-breathe {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+.rig-glow {
+  animation: rig-breathe 3.4s ease-in-out infinite;
+}
+.rig-spark {
+  animation: rig-breathe 0.9s ease-in-out infinite;
+}
+
+/* Campus state changes (hour, schedule) fade instead of jumping: windows, panels, battery
+   ladder, cables. Stopped by reduced motion like every other transition. */
+svg[data-layout] :is(polygon, rect, path, circle, line) {
+  transition:
+    fill 0.5s ease,
+    fill-opacity 0.5s ease,
+    opacity 0.5s ease,
+    stroke 0.5s ease,
+    stroke-width 0.5s ease;
+}
+
+/* Dispatch bars glide to their new height when the schedule shown changes. */
+.dispatch-bar {
+  transition:
+    y 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* SVG groups do not draw an outline reliably, so a focused node lights its own ring. */
 .twin-node {
   cursor: pointer;
   outline: none;
 }
 .twin-node:focus-visible .twin-node-ring {
-  stroke: var(--color-cyan);
+  stroke: var(--color-accent);
   stroke-width: 3;
 }
 
@@ -123,23 +298,24 @@
   :root {
     --color-ink-950: #ffffff;
     --color-surface-900: #ffffff;
-    --color-surface-800: #f3f5f9;
-    --color-surface-700: #e6eaf1;
-    --color-surface-600: #d8dee8;
-    --color-line: #d3d9e3;
-    --color-line-strong: #aeb8c8;
-    --color-fg: #0b1220;
-    --color-fg-muted: #2b3648;
-    --color-fg-subtle: #475569;
-    --color-emerald: #047857;
-    --color-cyan: #0e7490;
-    --color-danger: #b91c1c;
-    --color-warning: #8a4b00;
+    --color-surface-800: #faf6f0;
+    --color-surface-700: #f0e9df;
+    --color-surface-600: #e2d7ca;
+    --color-line: #e0d6ca;
+    --color-line-strong: #8c7d88;
+    --color-fg: #1d1620;
+    --color-fg-muted: #4e4251;
+    --color-fg-subtle: #665967;
+    --color-emerald: #3e6a10;
+    --color-accent: #1d1620;
+    --color-control: #8c7d88;
+    --color-danger: #ae1638;
+    --color-warning: #a3400e;
   }
   html,
   body {
     background: #ffffff !important;
-    color: #0b1220;
+    color: #1d1620;
   }
   * {
     box-shadow: none !important;
@@ -210,4 +386,26 @@
   .analytics-matrix thead th:nth-child(2) {
     width: 10% !important;
   }
+}
+
+/* Touch screens: small controls grow to a comfortable target without changing desktop density. */
+@media (pointer: coarse) {
+  .touch-target {
+    min-height: 40px;
+  }
+  .touch-square {
+    display: inline-grid;
+    place-items: center;
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* Interaction is neutral, so text links carry an underline: they never rely on colour alone. */
+a.text-accent,
+summary.text-accent,
+button.text-accent {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }

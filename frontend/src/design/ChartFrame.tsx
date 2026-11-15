@@ -36,7 +36,7 @@ function LegendSwatch({ item }: { item: LegendItem }) {
       <span
         aria-hidden
         className="h-3 w-3.5 rounded-[2px] border"
-        style={{ borderColor: item.color, backgroundColor: `${item.color}22` }}
+        style={{ borderColor: item.color, backgroundColor: `color-mix(in srgb, ${item.color} 14%, transparent)` }}
       />
     )
   }
@@ -78,7 +78,7 @@ export function ChartFrame({
     >
       <figcaption className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
-          <span className="block text-[15px] font-semibold text-fg">{title}</span>
+          <span className="block font-display text-[18px] font-semibold leading-snug text-fg">{title}</span>
           {description && <span className="mt-1 block max-w-prose text-sm text-fg-muted">{description}</span>}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

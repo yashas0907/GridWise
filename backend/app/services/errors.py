@@ -14,6 +14,9 @@ class InfeasibleScenarioError(OptimizationError):
         self.solver_message = solver_message
         self.diagnostics = diagnostics
 
+    def __reduce__(self):  # picklable, so it can cross from the solver worker process
+        return (InfeasibleScenarioError, (self.message, self.solver_message, self.diagnostics))
+
 
 class SolverFailureError(OptimizationError):
     """The solver ended without a usable solution (time limit, numerical error, ...)."""
@@ -23,6 +26,9 @@ class SolverFailureError(OptimizationError):
         self.status = status
         self.solver_message = solver_message
 
+    def __reduce__(self):
+        return (SolverFailureError, (self.status, self.solver_message))
+
 
 class ScheduleValidationError(OptimizationError):
     """A produced schedule broke a physical constraint (indicates a bug, never hidden)."""
@@ -30,3 +36,6 @@ class ScheduleValidationError(OptimizationError):
     def __init__(self, violations: list[str]):
         super().__init__("Optimized schedule failed validation: " + "; ".join(violations))
         self.violations = violations
+
+    def __reduce__(self):
+        return (ScheduleValidationError, (self.violations,))

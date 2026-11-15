@@ -103,7 +103,7 @@ export function LoadServiceChart({ run, view, selectedHour, onSelectHour }: Load
           tickFormatter={(value: number) => formatNumber(value, 0)}
         />
         <Tooltip
-          cursor={{ fill: 'rgba(148,163,184,0.06)' }}
+          cursor={{ fill: 'var(--chart-hover-fill)' }}
           content={(props) => <LoadTooltip row={props.payload?.[0]?.payload as LoadServiceRow | undefined} />}
         />
         {LOAD_SERIES.map((series) => (
@@ -166,7 +166,7 @@ export function CriticalShortfallStrip({
                     onClick={() => onSelectHour(row.hour)}
                     className={cn(
                       'block h-4 w-full rounded-[2px]',
-                      row.hour === selectedHour && 'outline outline-1 outline-cyan',
+                      row.hour === selectedHour && 'outline outline-1 outline-accent',
                       row.criticalUnserved > 0.05 ? '' : 'bg-surface-700',
                     )}
                     style={

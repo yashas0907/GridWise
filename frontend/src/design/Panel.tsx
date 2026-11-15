@@ -29,15 +29,15 @@ export function Panel({
   return (
     <section
       className={cn(
-        'min-w-0 border border-line bg-surface-900 shadow-[inset_0_1px_0_rgb(255_255_255/0.03)]',
-        variant === 'hero' ? 'rounded-hero bg-surface-800/60' : 'rounded-panel',
+        'min-w-0 border bg-surface-900',
+        variant === 'hero' ? 'rounded-hero border-line-strong' : 'rounded-panel border-line',
         className,
       )}
     >
       {hasHeader && (
         <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
           <div className="min-w-0">
-            {title && <Heading className="text-[15px] font-semibold text-fg">{title}</Heading>}
+            {title && <Heading className="font-display text-[18px] font-semibold leading-snug text-fg">{title}</Heading>}
             {description && <p className="mt-1 max-w-prose text-sm text-fg-muted">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

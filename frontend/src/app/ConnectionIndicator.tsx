@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api/config'
+import { API_LABEL } from '../api/config'
 import { useHealth } from '../api/queries'
 import { cn } from '../design'
 
@@ -11,10 +11,10 @@ export function ConnectionIndicator({ compact = false }: { compact?: boolean }) 
   const label = { checking: 'Connecting…', online: 'Backend online', offline: 'Backend offline' }[phase]
   const detail =
     phase === 'online' && health.data
-      ? `${health.data.service} ${health.data.version} at ${API_BASE_URL}`
+      ? `${health.data.service} ${health.data.version} at ${API_LABEL}`
       : phase === 'offline'
-        ? `${API_BASE_URL} is not responding. Start the backend, then wait for the next check.`
-        : `Checking ${API_BASE_URL}`
+        ? `${API_LABEL} is not responding. Start the backend, then wait for the next check.`
+        : `Checking ${API_LABEL}`
 
   return (
     <span

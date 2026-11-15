@@ -72,7 +72,7 @@ export function ResilienceSnapshot({ run, preset, search }: ResilienceSnapshotPr
       <div className="mt-auto pt-4">
         <Link
           to={`/resilience${search}`}
-          className="inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+          className="touch-target inline-flex items-center gap-1.5 rounded-control border border-line-strong px-2.5 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:text-fg"
         >
           Open in Resilience Center
           <ArrowUpRight aria-hidden size={14} />

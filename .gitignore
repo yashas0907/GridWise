@@ -54,3 +54,23 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# --- Tooling / local evidence ---
+.playwright-mcp/
+.claude/
+*.local
+.env.local
+.env.*.local
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*
+*.tar.gz
+*.zip
+
+# --- Review screenshots (large, regenerable). Only docs/release-screenshots is published. ---
+docs/final-visual-review/
+docs/final-brand-and-cinematic/
+docs/final-theme-and-landing/
+docs/final-fonts/
+docs/first-time-user-audit/

@@ -127,3 +127,16 @@ export function PairTable({
     </div>
   )
 }
+
+/** Secondary detail stays one click away, so each section leads with the chart that answers it. */
+export function MoreDetail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-panel border border-line bg-surface-900 print:border-0">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 text-sm font-medium text-fg hover:text-accent [&::-webkit-details-marker]:hidden">
+        <span aria-hidden className="text-fg-subtle transition-transform group-open:rotate-90">›</span>
+        {label}
+      </summary>
+      <div className="space-y-4 px-5 pb-5">{children}</div>
+    </details>
+  )
+}

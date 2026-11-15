@@ -3,7 +3,7 @@ import { DeltaBadge, Panel } from '../../design'
 import { ENERGY_COLORS } from '../../domain/energy'
 import { formatEnergy, formatHourRange, formatNumber } from '../../domain/format'
 import type { ScheduleView } from '../../domain/resilience'
-import { ChartSlot } from './AnalyticsParts'
+import { ChartSlot, MoreDetail } from './AnalyticsParts'
 import { carbonCheck, hourlyCostAndCarbon, SCHEDULES, shownVerdict } from './analyticsModel'
 import { CheckLine } from './CostBreakdown'
 
@@ -50,10 +50,11 @@ export function CarbonAnalysis({ run, view, hour, onHour }: { run: OptimizationR
         </span>
       </p>
 
+      <MoreDetail label="Emissions hour by hour, with the check against the backend total">
       <Panel title="Emissions by hour" description="Grid import × grid carbon intensity × 1 h, for both schedules, with the hourly intensity (dashed, right axis).">
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, #9aa8bf 0 2px, transparent 2px 5px)' }} /> Baseline emissions, kg (hatched)
+            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, var(--chart-baseline) 0 2px, transparent 2px 5px)' }} /> Baseline emissions, kg (hatched)
           </li>
           <li className="inline-flex items-center gap-1.5">
             <span aria-hidden className="h-3 w-3.5 rounded-[2px]" style={{ backgroundColor: ENERGY_COLORS.grid }} /> Optimized emissions, kg
@@ -69,7 +70,7 @@ export function CarbonAnalysis({ run, view, hour, onHour }: { run: OptimizationR
           ))}
         </div>
         <details className="mt-3">
-          <summary className="cursor-pointer text-sm text-cyan hover:underline">Show emissions by hour as a table</summary>
+          <summary className="cursor-pointer text-sm text-accent hover:underline">Show emissions by hour as a table</summary>
           <div tabIndex={0} role="region" aria-label="Emissions by hour, scrollable" className="mt-2 max-w-full overflow-x-auto">
             <table className="w-full min-w-[520px] text-xs" aria-label="Emissions by hour, both schedules">
               <thead className="text-fg-subtle">
@@ -99,6 +100,7 @@ export function CarbonAnalysis({ run, view, hour, onHour }: { run: OptimizationR
           </div>
         </details>
       </Panel>
+      </MoreDetail>
 
       <div className="rounded-panel border border-line bg-ink-950/40 p-4 text-sm leading-relaxed text-fg-muted">
         <p className="font-medium text-fg">About this carbon data</p>

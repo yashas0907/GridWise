@@ -19,4 +19,4 @@ React 19 + TypeScript (strict) + Vite + Tailwind CSS 4. See the root [README](..
 - Colours come from the tokens in `src/index.css`. The energy palette (grid, solar, battery, EV, unserved load) has one meaning everywhere, and `src/domain/energy.ts` mirrors it for charts; a test keeps the two in sync.
 - Values that depend on a modelling assumption carry an `AssumptionBadge`.
 
-Configuration: `VITE_API_BASE_URL` (default `http://localhost:8000`). Never put secrets in `VITE_` variables; they are exposed to the browser.
+Configuration: the app calls a relative `/api` (proxied to the backend by Vite in development and by Nginx in production). Set `VITE_API_BASE_URL` only to target a backend on another origin. Never put secrets in `VITE_` variables; they are exposed to the browser.

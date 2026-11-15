@@ -85,12 +85,12 @@ export function SliderField({
           aria-label={`${label} slider`}
           aria-valuetext={show(value)}
           aria-describedby={describedBy}
-          className="min-w-0 flex-1 accent-cyan"
+          className="min-w-0 flex-1 accent-accent"
         />
         <div
           className={cn(
-            'flex w-[7.5rem] shrink-0 items-center rounded-control border bg-ink-950 focus-within:border-cyan/60',
-            error ? 'border-danger/60' : 'border-line',
+            'flex w-[7.5rem] shrink-0 items-center rounded-control border bg-ink-950 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-fg',
+            error ? 'border-danger' : 'border-line-strong',
           )}
         >
           <input

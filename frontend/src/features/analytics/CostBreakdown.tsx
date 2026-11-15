@@ -5,7 +5,7 @@ import { ENERGY_COLORS } from '../../domain/energy'
 import { formatEnergy, formatHourRange, formatInr, formatNumber, formatPower } from '../../domain/format'
 import { billNote } from '../../domain/performance'
 import type { ScheduleView } from '../../domain/resilience'
-import { ChartSlot } from './AnalyticsParts'
+import { ChartSlot, MoreDetail } from './AnalyticsParts'
 import {
   BILL_PER_KWH_FORMULA,
   billPerKwhServed,
@@ -125,13 +125,14 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
         </p>
       )}
 
+      <MoreDetail label="Energy charge hour by hour, with the check against the backend total">
       <Panel
         title="Energy charge by hour"
         description="Grid import × tariff × 1 h, for both schedules. The demand charge is set by a single hour: the day’s highest grid import (marked “Peak”)."
       >
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, #9aa8bf 0 2px, transparent 2px 5px)' }} /> Baseline (hatched)
+            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, var(--chart-baseline) 0 2px, transparent 2px 5px)' }} /> Baseline (hatched)
           </li>
           <li className="inline-flex items-center gap-1.5">
             <span aria-hidden className="h-3 w-3.5 rounded-[2px]" style={{ backgroundColor: ENERGY_COLORS.grid }} /> Optimized
@@ -147,7 +148,7 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
           ))}
         </div>
         <details className="mt-3">
-          <summary className="cursor-pointer text-sm text-cyan hover:underline">Show energy charge by hour as a table</summary>
+          <summary className="cursor-pointer text-sm text-accent hover:underline">Show energy charge by hour as a table</summary>
           <div tabIndex={0} role="region" aria-label="Energy charge by hour, scrollable" className="mt-2 max-w-full overflow-x-auto">
             <table className="w-full min-w-[560px] text-xs" aria-label="Energy charge by hour, both schedules">
               <thead className="text-fg-subtle">
@@ -177,6 +178,8 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
           </div>
         </details>
       </Panel>
+
+      </MoreDetail>
 
       <Panel title="Not billed costs" description="Optimizer objective information. These numbers steer the optimizer; they are never part of any bill.">
         <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">

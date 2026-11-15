@@ -221,6 +221,28 @@ export function hourOverview({ run, context, E }: BuildInput): Draft {
   return d
 }
 
+/**
+ * "Why did the optimizer make this decision?" The solver reports no reasons, so the honest
+ * answer is what the schedule does in the selected hour plus the conditions it faced there.
+ */
+export function decision(input: BuildInput): Draft {
+  const over = hourOverview(input)
+  const battery = batteryHour(input)
+  const d = empty()
+  const hour = input.E.hour()
+  d.title = seg`What the ${input.context.view} schedule does during ${hour}, and the conditions around it`
+  d.summary = [...over.summary, ' ', ...battery.summary]
+  d.facts = [...over.facts, ...battery.facts]
+  d.math = [...over.math, ...battery.math]
+  d.unavailable = [
+    seg`${NO_REASON} So this answer lists what the schedule does and the conditions it faced: the tariff, the day’s peak, any outage and the battery’s limits. They are consistent with the schedule but do not prove its cause.`,
+    ...over.unavailable,
+  ]
+  d.links = battery.links
+  d.followUps.push('What does the optimizer minimize?', 'Explain the difference between baseline and optimized schedules.', 'Why did the bill change?')
+  return d
+}
+
 // ---------------------------------------------------------------------------------------
 // Bill and peak
 // ---------------------------------------------------------------------------------------
@@ -462,7 +484,7 @@ export function criticalUnserved({ run, context, E }: BuildInput): Draft {
 // Summary, comparison, objective
 // ---------------------------------------------------------------------------------------
 
-export function summary({ context, E }: BuildInput): Draft {
+export function summary({ context, E, parsed }: BuildInput): Draft {
   const d = empty()
   const name = E.field('scenario_name', 'Scenario', 'text')
   const outage = spansEvidence(E, 'Grid outage hours', 'hours where scenario.grid.availability is false', outageHours)
@@ -478,7 +500,9 @@ export function summary({ context, E }: BuildInput): Draft {
   const co2B = E.field('baseline_metrics.carbon_emissions_kg', 'Emissions, baseline', 'kg', { decimals: 0 })
   const crit = E.field('resilience.optimized.critical_load_served_percentage', 'Critical load served, optimized', '%')
   d.title = seg`Summary: ${name}`
-  d.summary = seg`${name} is one simulated campus day. Grid outage: ${outage}. Reduced solar: ${reduced}. Battery: ${cap}, up to ${power}.`
+  d.summary = parsed.simple
+    ? seg`In plain words: ${name} is one pretend day on a campus that buys electricity from the grid, makes some from solar panels and keeps some in a big battery. GridWise plans the whole day so the bill and the busiest moment on the grid stay low, and the most important equipment keeps power if the grid fails. It then compares that plan with a simple set of fixed rules. Grid outage: ${outage}.`
+    : seg`${name} is one simulated campus day. Grid outage: ${outage}. Reduced solar: ${reduced}. Battery: ${cap}, up to ${power}.`
   d.facts.push(seg`Optimized: bill ${billO} (baseline ${billB}), peak import ${peakO} (baseline ${peakB}), emissions ${co2O} (baseline ${co2B}).`)
   d.facts.push(seg`Critical load served, optimized: ${crit}. Resilience status: ${status}.`)
   d.unavailable.push(seg`This is a simulation on synthetic data, not a measurement of a real campus.`)
@@ -680,13 +704,15 @@ export function clarify(): Draft {
   const d = empty()
   d.status = 'clarify'
   d.title = seg`I can’t match that question`
-  d.summary = seg`The Copilot answers questions about the battery, the bill and peak, carbon, load protection, baseline against optimized, the objective, what-if changes and operator considerations. Try one of these:`
+  d.summary = seg`The Copilot answers questions about the battery, solar, the bill and peak, carbon, load protection, baseline against optimized, the objective, what-if changes and operator considerations. It also explains energy terms, what GridWise does, how to use each workspace, and its limits. Short follow-ups such as “and at the baseline?” keep your last topic. Try one of these:`
   d.unavailable.push(seg`Questions outside the simulation’s data are not answered rather than guessed.`)
   d.followUps.push(
     'Summarize the current scenario in simple language.',
     'Why did the battery charge or discharge at this hour?',
     'Why did the bill change?',
     'Which loads were protected during an outage?',
+    'What is a demand charge?',
+    'How do I use the Digital Twin?',
   )
   return d
 }

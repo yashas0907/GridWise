@@ -5,7 +5,7 @@ import { tradeOffNotes, type ScheduleView } from '../../domain/resilience'
 import { DisruptionTimeline } from '../resilience/DisruptionTimeline'
 import { LoadServiceTable } from '../resilience/LoadServiceChart'
 import { LOAD_SERIES, outcomeSentence } from '../resilience/model'
-import { ChartSlot, PairTable } from './AnalyticsParts'
+import { ChartSlot, MoreDetail, PairTable } from './AnalyticsParts'
 import { resilienceRows } from './analyticsModel'
 
 /** How well each schedule protects load, and what it trades to do so. */
@@ -38,6 +38,7 @@ export function ResilienceAnalytics({ run, view, hour, onHour }: { run: Optimiza
         <PairTable rows={resilienceRows(run)} caption="Resilience, baseline against optimized" />
       </Panel>
 
+      <MoreDetail label="Hour by hour: load service, battery and the disruption timeline (the same views as the Resilience Center)">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Panel title={`Hourly load service, ${view}`} description="Served and unserved load each hour. Outage hours are shaded.">
           <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
@@ -70,6 +71,7 @@ export function ResilienceAnalytics({ run, view, hour, onHour }: { run: Optimiza
       <Panel title="Grid and solar disruption" description="The scenario’s outage hours and solar reductions, from its inputs.">
         <DisruptionTimeline scenario={run.scenario} />
       </Panel>
+      </MoreDetail>
     </div>
   )
 }

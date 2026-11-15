@@ -6,7 +6,9 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, strictPort: true },
+  // In development the API is same-origin too: /api is proxied to the local backend.
+  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8000' } },
+  build: { chunkSizeWarningLimit: 1000 },
   test: {
     environment: 'jsdom',
     // One worker, files in sequence. Vitest otherwise starts a worker per CPU core, which
@@ -17,5 +19,8 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     restoreMocks: true,
+    // Pages draw the campus and the dispatch board as detailed SVG, which jsdom renders
+    // slowly; whole-page tests that cross lazy routes need more than the 5 s default.
+    testTimeout: 20_000,
   },
 })

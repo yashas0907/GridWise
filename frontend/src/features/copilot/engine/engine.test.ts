@@ -41,6 +41,34 @@ const QUESTIONS = [
   'What happens when battery capacity changes?',
   'What if the grid limit is 300 kW?',
   'What if solar is reduced by 40%?',
+  'What does GridWise do?',
+  'What is a demand charge?',
+  'What is state of charge?',
+  'What is solar curtailment?',
+  'What is the difference between kW and kWh?',
+  'What is critical load?',
+  'What is load shedding?',
+  'What is the baseline?',
+  'What does the optimizer use?',
+  'What is carbon intensity?',
+  'What is a grid outage?',
+  'What are equivalent full cycles?',
+  'What is the EV charging window?',
+  'What is the campus bus?',
+  'What is peak demand?',
+  'What is the tariff?',
+  'How do I use the Digital Twin?',
+  'How do I run my own scenario in the studio?',
+  'Where do I go to see an outage?',
+  'What are the limitations and assumptions?',
+  'Is this real data?',
+  'How much solar was used?',
+  'How much do we import from the grid?',
+  // The four phrasings a first-time user tried that the audit found unanswered.
+  'What is happening right now?',
+  'Explain the optimization results',
+  'Why did the optimizer make this decision?',
+  'explain like I am five',
 ]
 
 const sections = (a: Answer): Segment[][] => [a.title, a.summary, ...a.facts, ...a.math, ...a.considerations, ...a.unavailable]
@@ -344,5 +372,90 @@ describe('What-if questions', () => {
   it('returns no Studio link for a value outside the Studio ranges', () => {
     const a = answerQuestion('What if the battery capacity is 99999 kWh?', { run: live.normal_day, context: presetContext('normal_day') })
     expect(a.links.every((l) => !l.to.includes('c='))).toBe(true)
+  })
+})
+
+
+describe('new question categories and follow-ups', () => {
+  const ctx = presetContext('evening_grid_failure', 19)
+  const input = { run: live.evening_grid_failure, context: ctx, presetRuns: live }
+
+  it('recognises each category', () => {
+    const intent = (q: string) => answerQuestion(q, input).intent
+    expect(intent('What does GridWise do?')).toBe('about')
+    expect(intent('What is a demand charge?')).toBe('glossary')
+    expect(intent('How do I use the Digital Twin?')).toBe('howto')
+    expect(intent('What are the assumptions?')).toBe('limits')
+    expect(intent('How much solar was curtailed today?')).toBe('solar')
+    expect(intent('How much do we import from the grid?')).toBe('peak')
+  })
+
+  it('answers a definition with the scenario’s own numbers as evidence', () => {
+    const a = answerQuestion('What is a demand charge?', input)
+    expect(a.status).toBe('answered')
+    expect(a.evidence.map((e) => e.path)).toContain('scenario.billing.demand_charge_inr_per_kw')
+    verifyAnswer(a, live.evening_grid_failure, live)
+  })
+
+  it('continues the previous topic for a short follow-up', () => {
+    const first = answerQuestion('Why did the battery charge or discharge at this hour?', input)
+    const next = answerQuestion('And at 20:00?', input, undefined, first)
+    expect(next.intent).toBe('battery_hour')
+    expect(next.context.hour).toBe(20)
+    const baseline = answerQuestion('What about the baseline?', input, undefined, first)
+    expect(baseline.intent).toBe('battery_hour')
+    expect(baseline.context.view).toBe('baseline')
+    verifyAnswer(next, live.evening_grid_failure, live)
+  })
+
+  it('still asks for clarification when there is nothing to continue', () => {
+    expect(answerQuestion('And at 20:00?', input).intent).toBe('hour')
+    expect(answerQuestion('Bananas?', input).intent).toBe('clarify')
+  })
+})
+
+describe('phrasings a first-time user tried (audit regressions)', () => {
+  const ctx = presetContext('evening_grid_failure', 19)
+  const input = { run: live.evening_grid_failure, context: ctx, presetRuns: live }
+
+  it('"What is happening right now?" explains the selected simulated hour and says it is not measured', () => {
+    const a = answerQuestion('What is happening right now?', input)
+    expect(a.intent).toBe('hour')
+    expect(a.status).toBe('answered')
+    expect(a.context.hour).toBe(19)
+    expect(plainText(a.summary)).toMatch(/^Simulated, not measured: “now” here is the selected hour of this scenario\./)
+    expect(a.unavailable.map(plainText)[0]).toMatch(/no measurements from a real campus/)
+    verifyAnswer(a, live.evening_grid_failure, live)
+    // Asking for measurements is still declined, not answered from the simulation.
+    expect(answerQuestion('What is the live battery level right now?', input).status).toBe('unsupported')
+    expect(answerQuestion('What do the meters read currently?', input).status).toBe('unsupported')
+  })
+
+  it('"Explain the optimization results" gives the scenario summary', () => {
+    const a = answerQuestion('Explain the optimization results', input)
+    expect(a.intent).toBe('summary')
+    expect(a.status).toBe('answered')
+    expect(answerQuestion('Can you explain the results?', input).intent).toBe('summary')
+    verifyAnswer(a, live.evening_grid_failure, live)
+  })
+
+  it('"Why did the optimizer make this decision?" describes the hour and its conditions, without claiming a cause', () => {
+    const a = answerQuestion('Why did the optimizer make this decision?', input)
+    expect(a.intent).toBe('decision')
+    expect(a.status).toBe('answered')
+    expect(a.facts.length).toBeGreaterThan(2)
+    expect(a.unavailable.map(plainText).join(' ')).toMatch(/does not expose the exact reason/)
+    expect(forbiddenIn(fullText(a))).toEqual([])
+    expect(answerQuestion('Why did the plan do that?', input).intent).toBe('decision')
+    verifyAnswer(a, live.evening_grid_failure, live)
+  })
+
+  it('"explain like I am five" answers in plain words', () => {
+    for (const q of ['explain like I am five', 'Explain it like I’m 5', 'ELI5']) {
+      const a = answerQuestion(q, input)
+      expect(a.intent, q).toBe('summary')
+      expect(plainText(a.summary), q).toMatch(/^In plain words:/)
+      verifyAnswer(a, live.evening_grid_failure, live)
+    }
   })
 })

@@ -5,7 +5,7 @@ import type { OptimizationRunResponse } from '../../api/types'
 import { DeltaBadge, EmptyState, ErrorPanel, Panel, SegmentedControl, Skeleton, SolverStatusPill, StatusPill } from '../../design'
 import { formatDuration } from '../../domain/format'
 import type { ScheduleView } from '../../domain/resilience'
-import { EnergyOverview } from '../command-center/EnergyOverview'
+import { DispatchBoard } from '../dispatch/DispatchBoard'
 import { OptimizationSummary } from '../command-center/OptimizationSummary'
 import { PerformanceKpis } from '../command-center/PerformanceKpis'
 import { ResilienceSnapshot } from '../command-center/ResilienceSnapshot'
@@ -163,8 +163,8 @@ function DetailTable({ run }: { run: OptimizationRunResponse }) {
 function Impact({ result, base, baseLabel }: { result: OptimizationRunResponse; base: RunResult; baseLabel: string }) {
   return (
     <Panel
-      title="Impact of your changes"
-      description={`Optimized result of your scenario against the optimized result of “${baseLabel}”. Two separate backend runs.`}
+      title="Your changes against the base scenario"
+      description={`What your edits change: your scenario against “${baseLabel}”, both optimized, in two separate backend runs. Not the optimizer’s saving, which is shown above.`}
     >
       {base.isPending ? (
         <div aria-busy aria-label="Running the base scenario" className="space-y-2">
@@ -331,16 +331,30 @@ export function StudioResults({
     <div className="space-y-5">
       <Header submission={submission} run={run} upToDate={upToDate} />
       <InfeasibleBaseline run={run} />
-      <PerformanceKpis run={run} layout="pane" />
-      <DetailTable run={run} />
+      <DispatchBoard
+        run={run}
+        view={view}
+        hour={hour}
+        onHour={setHour}
+        description={`Every hour of the ${view} schedule for the scenario you ran: what supplied the campus above the axis, what used it below. The dashed line is the other schedule’s grid import. Hover or select an hour to inspect it.`}
+        actions={<SegmentedControl label="Schedule shown" options={SCHEDULE_VIEWS} value={view} onChange={setView} />}
+      />
+      {/* Two different comparisons, each named for what it measures. */}
+      <section aria-labelledby="studio-vs-rules" className="space-y-2">
+        <div>
+          <h3 id="studio-vs-rules" className="text-[15px] font-semibold text-fg">
+            Optimizer against simple rules
+          </h3>
+          <p className="text-xs leading-relaxed text-fg-muted">
+            Your scenario only: the optimized schedule against a simple rule-based baseline run on the same inputs. This is what the
+            optimizer adds, not what your edits change.
+          </p>
+        </div>
+        <PerformanceKpis run={run} layout="pane" />
+      </section>
       {needsBaseRun && <Impact result={run} base={baseResult} baseLabel={STUDIO_BASES[submission.baseId].label} />}
+      <DetailTable run={run} />
       <Explanation run={run} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">Hour by hour, for the scenario you ran.</p>
-        <SegmentedControl label="Schedule shown" options={SCHEDULE_VIEWS} value={view} onChange={setView} />
-      </div>
-      <EnergyOverview run={run} view={view} hour={hour} onHour={setHour} />
       <TwinHero key={submission.key} run={run} view={view} hour={hour} setHour={setHour} search={null} scenarioLabel={run.scenario_name} />
       {sheddingOn && <ResilienceSnapshot run={run} preset={undefined} search={null} />}
       <OptimizationSummary run={run} />

@@ -99,7 +99,7 @@ function Dialog({ target, onClose, onAsk }: { target: CopilotTarget | null; onCl
             type="button"
             onClick={onClose}
             aria-label="Close the explanation panel"
-            className="rounded-control border border-line p-1.5 text-fg-muted hover:text-fg"
+            className="rounded-control border border-line-strong p-1.5 text-fg-muted hover:text-fg"
           >
             <X aria-hidden size={16} />
           </button>
@@ -112,7 +112,7 @@ function Dialog({ target, onClose, onAsk }: { target: CopilotTarget | null; onCl
                 <ContextCard target={target} />
               </section>
               <section aria-label="Suggested questions">
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">Suggested questions</h3>
+                <h3 className="mb-1.5 text-[13px] font-semibold text-fg-muted">Suggested questions</h3>
                 <QuestionButtons questions={quickQuestions(target)} onAsk={onAsk} />
               </section>
             </>
@@ -134,7 +134,7 @@ function Dialog({ target, onClose, onAsk }: { target: CopilotTarget | null; onCl
             <Link
               to={workspaceHref(target)}
               onClick={onClose}
-              className="inline-flex items-center gap-1 text-xs font-medium text-cyan hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
             >
               Open the Copilot workspace for these results
               <ArrowUpRight aria-hidden size={13} />

@@ -41,8 +41,8 @@ export function PriorityProof({ run }: { run: OptimizationRunResponse }) {
               <span
                 aria-hidden
                 className={cn(
-                  'relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
-                  index === 0 ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-line-strong bg-surface-800 text-fg-muted',
+                  'relative z-10 flex size-7 shrink-0 items-center justify-center rounded-control border text-xs font-semibold',
+                  index === 0 ? 'border-accent/60 bg-accent/10 text-accent' : 'border-line-strong bg-surface-800 text-fg-muted',
                 )}
               >
                 {index + 1}
@@ -58,6 +58,12 @@ export function PriorityProof({ run }: { run: OptimizationRunResponse }) {
                   )}
                 </div>
                 <p className="mt-0.5 text-sm text-fg-muted">{stage.minimizes}</p>
+                {lexicographic && stage.name === 'economic' && (
+                  <p className="mt-1 text-xs text-fg-subtle tabular">
+                    Made up of the total billed cost {formatInr(run.optimized_metrics.total_billed_cost_inr)}, battery wear{' '}
+                    {formatInr(run.optimized_metrics.battery_wear_cost_inr)} and the carbon penalty {formatInr(run.optimized_metrics.carbon_penalty_inr)}.
+                  </p>
+                )}
                 {lexicographic && measured && (
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
                     <SolverStatusPill status={measured.status} />

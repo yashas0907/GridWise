@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api, request } from './client'
-import { API_BASE_URL } from './config'
+import { API_BASE_URL, API_LABEL } from './config'
 import { ApiError, normalizeErrorResponse } from './errors'
 import { queryKeys, stableStringify } from './queries'
 
@@ -95,7 +95,7 @@ describe('request()', () => {
     const error = await failure(api.presets())
     expect(error.kind).toBe('network')
     expect(error.isTransient).toBe(true)
-    expect(error.message).toContain(API_BASE_URL)
+    expect(error.message).toContain(API_LABEL)
   })
 
   it('times out and says so', async () => {

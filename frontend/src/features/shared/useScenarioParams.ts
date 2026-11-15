@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { useSearchParams } from 'react-router'
 import type { PresetId, PresetSummary } from '../../api/types'
 import type { ScheduleView } from '../../domain/resilience'
+import { DEFAULT_SCENARIO, rememberScenario, useStoredScenario } from './scenarioStore'
 
 /** The two schedules every workspace can show, in the order of the switch. */
 export const SCHEDULE_VIEWS = [
@@ -20,23 +22,34 @@ export function readHour(params: URLSearchParams, fallback: number): number {
 }
 
 /**
- * The scenario context the Command Center, Digital Twin and Resilience Center keep in the
- * URL: `?preset=evening_grid_failure&view=baseline&hour=19`. The same address opens the same
- * preset, schedule and hour in any of them, and anything invalid falls back instead of
- * breaking the page.
+ * The scenario context every workspace shares: `?preset=evening_grid_failure&view=baseline&hour=19`.
+ * The URL decides when it names a scenario (links, back/forward); otherwise the scenario the
+ * visitor last chose in any workspace is used, so all six workspaces show the same one.
+ * Anything invalid falls back instead of breaking the page.
  */
-export function useScenarioParams(presets: PresetSummary[] | undefined, defaultPreset: PresetId) {
+export function useScenarioParams(presets: PresetSummary[] | undefined) {
   const [params, setParams] = useSearchParams()
+  const stored = useStoredScenario()
   const requested = params.get('preset')
   const known = presets?.map((preset) => preset.id) ?? []
   const presetId: PresetId | null =
     presets === undefined
       ? null
-      : (known.find((id) => id === requested) ?? known.find((id) => id === defaultPreset) ?? known[0] ?? null)
-  const view = readView(params)
+      : (known.find((id) => id === requested) ??
+        known.find((id) => id === stored.preset) ??
+        known.find((id) => id === DEFAULT_SCENARIO) ??
+        known[0] ??
+        null)
+  const view: ScheduleView = params.has('view') ? readView(params) : (stored.view ?? 'optimized')
   const summary = presets?.find((preset) => preset.id === presetId)
-  // Without an hour in the URL, open on the first outage hour, or midday when there is none.
-  const hour = readHour(params, summary?.outage_hours[0] ?? 12)
+  // Without an hour in the URL: the remembered hour of this scenario, else its first outage
+  // hour, else midday.
+  const fallbackHour = stored.preset === presetId && stored.hour !== null ? stored.hour : (summary?.outage_hours[0] ?? 12)
+  const hour = readHour(params, fallbackHour)
+
+  useEffect(() => {
+    if (presetId) rememberScenario({ preset: presetId, view, hour })
+  }, [presetId, view, hour])
 
   function update(changes: Record<string, string | null>, replace: boolean) {
     setParams(

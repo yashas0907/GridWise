@@ -46,7 +46,7 @@ function renderAt(path: string) {
 
 const runBodies = (fetchMock: ReturnType<typeof backend>) =>
   fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run')).map(([, init]) => String(init?.body))
-const ready = () => screen.findByRole('heading', { level: 2, name: 'Executive overview' }, PAGE)
+const ready = () => screen.findByRole('heading', { level: 2, name: 'What did the optimizer change?' }, PAGE)
 const matrix = () => screen.findByRole('table', { name: 'Five presets, baseline and optimized' }, PAGE)
 
 /** Pretend to be a screen of the given width class (jsdom has no layout or media queries). */
@@ -99,11 +99,11 @@ describe('data', () => {
     const before = runBodies(fetchMock).length
     expect(before).toBe(5)
     await router.navigate('/analytics')
-    await ready()
+    // Two workspaces load their code here; a cold run on a slow machine needs more than 5 s.
+    await screen.findByRole('heading', { level: 2, name: 'What did the optimizer change?' }, { timeout: 15_000 })
     await matrix()
     expect(runBodies(fetchMock)).toHaveLength(before)
-    // Two workspaces load their code here; a cold run on a slow machine needs more than 5 s.
-  }, 15_000)
+  }, 30_000)
 
   it('shows skeletons while solving and keeps waiting rows in the matrix', async () => {
     backend(() => 'never')
@@ -138,6 +138,17 @@ describe('context and navigation', () => {
     expect(router.state.location.search).toContain('preset=normal_day')
   })
 
+  it('leads with key findings written from the run, and keeps secondary charts one click away', async () => {
+    backend()
+    renderAt('/analytics')
+    await ready()
+    const findings = screen.getByText('Key findings').closest('section') as HTMLElement
+    expect(within(findings).getByText(/^Against the rule-based baseline, the optimized plan/)).toBeTruthy()
+    const more = screen.getByText(/^More energy detail/).closest('details') as HTMLDetailsElement
+    expect(more.open).toBe(false)
+    expect(within(more).getByText('Hourly heatmap')).toBeTruthy()
+  })
+
   it('has one landmark per section and a navigation to each of them', async () => {
     backend()
     renderAt('/analytics')
@@ -145,7 +156,7 @@ describe('context and navigation', () => {
     const nav = screen.getByRole('navigation', { name: 'Analytics sections' })
     const links = within(nav).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['#overview', '#energy', '#economics', '#carbon', '#resilience', '#scenarios', '#assumptions', '#exports'])
-    for (const name of ['Executive overview', 'Energy performance', 'Economics', 'Carbon', 'Resilience', 'Scenario comparison', 'Assumptions and warnings', 'Exports']) {
+    for (const name of ['What did the optimizer change?', 'When does the campus draw on the grid?', 'What drives the bill?', 'Where do the emissions come from?', 'Is critical load protected, and at what cost?', 'How do the five scenarios compare?', 'Assumptions and warnings', 'Exports']) {
       const heading = screen.getByRole('heading', { level: 2, name })
       expect(heading.closest('section')?.getAttribute('aria-labelledby')).toBe(heading.id)
     }

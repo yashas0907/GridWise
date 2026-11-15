@@ -2,6 +2,9 @@ import type { OptimizationRunResponse } from '../../api/types'
 import { AssumptionBadge, cn, DeltaBadge, KpiStrip, KpiTile } from '../../design'
 import { performanceKpis } from '../../domain/performance'
 
+/** The two numbers that answer "what changed": the bill and the grid peak. */
+const LEAD = new Set(['bill', 'peak'])
+
 /**
  * The five headline numbers of the optimized schedule, each against the baseline. Colours
  * come from the backend's verdicts; battery cycles get none, because more cycling is neither
@@ -13,19 +16,21 @@ export function PerformanceKpis({ run, layout = 'page' }: { run: OptimizationRun
   const invalidReference = !run.baseline_feasible
   return (
     <section aria-label="Energy performance indicators">
-      <KpiStrip columns={layout === 'pane' ? 'pane' : 5}>
+      <KpiStrip columns={layout === 'pane' ? 'lead-pane' : 'lead'}>
         {kpis.map((kpi, index) => (
           <KpiTile
             key={kpi.key}
             label={kpi.label}
             value={kpi.value}
             unit={kpi.unit}
-            className={cn(index === 0 && (layout === 'pane' ? 'sm:col-span-2' : 'sm:col-span-2 xl:col-span-1'))}
+            meter={kpi.comparison ? { baseline: kpi.comparison.baseline, optimized: kpi.comparison.baseline + kpi.comparison.absolute_change } : null}
+            size={LEAD.has(kpi.key) ? 'lead' : 'compact'}
+            className={LEAD.has(kpi.key) ? 'sm:col-span-3 xl:col-span-1' : 'sm:col-span-2 xl:col-span-1'}
             delta={
               kpi.comparison ? (
                 <DeltaBadge comparison={kpi.comparison} display={kpi.display} formatAbsolute={kpi.formatAbsolute} />
               ) : kpi.neutralChange ? (
-                <span className="rounded-full bg-surface-700 px-2 py-0.5 text-xs font-medium text-fg-muted tabular">{kpi.neutralChange}</span>
+                <span className="text-xs font-medium text-fg-muted tabular">{kpi.neutralChange}</span>
               ) : null
             }
             assumption={kpi.assumption && <AssumptionBadge title={kpi.assumption.title} description={kpi.assumption.description} align={index > 2 ? 'end' : 'start'} />}
@@ -46,8 +51,8 @@ export function PerformanceKpis({ run, layout = 'page' }: { run: OptimizationRun
         ))}
       </KpiStrip>
       <p className="mt-2 text-xs text-fg-subtle">
-        Optimized schedule against the rule-based baseline, for the whole simulated day. Badges are green when the optimized value is
-        better, red when it is worse.
+        The whole simulated day. Upper bar: optimized plan. Lower grey bar: the simple rule-based baseline for the same scenario, on
+        the same scale. A green change is better, a red one worse.
       </p>
     </section>
   )

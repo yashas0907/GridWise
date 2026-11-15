@@ -1,5 +1,6 @@
 export { AssumptionBadge } from './AssumptionBadge'
 export { ChartFrame, type LegendItem } from './ChartFrame'
+export { PRIMARY_BUTTON, SECONDARY_BUTTON } from './buttonStyles'
 export { cn } from './cn'
 export { DeltaBadge } from './DeltaBadge'
 export { isNegligibleChange } from './delta'

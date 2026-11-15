@@ -26,7 +26,7 @@ export function PresetSelect({ presets, value, onChange, showFacts = true, class
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value as PresetId)}
-        className="mt-1.5 w-full max-w-md rounded-control border border-line bg-ink-950 px-3 py-2 text-sm text-fg"
+        className="mt-1.5 w-full max-w-md rounded-control border border-line-strong bg-ink-950 px-3 py-2 text-sm text-fg"
       >
         {presets.map((preset) => (
           <option key={preset.id} value={preset.id}>

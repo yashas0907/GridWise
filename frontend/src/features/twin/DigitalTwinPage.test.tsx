@@ -61,9 +61,18 @@ afterEach(() => {
 })
 
 describe('the twin draws the backend schedule', () => {
-  it('opens on the evening outage at its first outage hour, from a real run request', async () => {
+  it('opens on the shared default scenario when nothing was chosen yet', async () => {
     const fetchMock = backend()
     renderAt('/twin')
+    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 12:00–13:00, optimized schedule')
+    const bodies = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run')).map(([, init]) => init?.body)
+    expect(bodies).toEqual(['{"preset":"normal_day"}'])
+    expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('normal_day')
+  })
+
+  it('opens an outage scenario at its first outage hour, from a real run request', async () => {
+    const fetchMock = backend()
+    renderAt('/twin?preset=evening_grid_failure')
     expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 18:00–19:00, optimized schedule')
     const bodies = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run')).map(([, init]) => init?.body)
     expect(bodies).toEqual(['{"preset":"evening_grid_failure"}'])
@@ -217,11 +226,15 @@ describe('motion, layout and the table alternative', () => {
     expect(flowEl('battery').querySelector('polygon')).not.toBeNull()
   })
 
-  it('uses the reorganised narrow layout on phones and the wide layout on larger screens', async () => {
+  it('on phones leaves the numbers off the campus and lists every asset beside it', async () => {
     backend()
     renderAt('/twin?preset=evening_grid_failure&hour=18')
     expect((await map()).getAttribute('data-layout')).toBe('narrow')
-    expect((await map()).getAttribute('viewBox')).toBe('0 0 360 404')
+    expect((await map()).querySelector('.rig-tag')).toBeNull()
+    const inspector = screen.getByRole('complementary', { name: 'Equipment inspector' })
+    expect(within(inspector).getByRole('button', { name: 'Inspect Flexible buildings, 20.0 kW' })).toBeTruthy()
+    fireEvent.click(within(inspector).getByRole('button', { name: /^Inspect Grid/ }))
+    expect(within(inspector).getByRole('heading', { level: 2, name: 'Grid' })).toBeTruthy()
   })
 
   it('wide layout', async () => {
@@ -247,10 +260,35 @@ describe('motion, layout and the table alternative', () => {
 })
 
 describe('scenario context and states', () => {
+  it('remembers the chosen scenario, schedule and hour across a reload without URL parameters', async () => {
+    backend()
+    renderAt('/twin?preset=evening_grid_failure&view=baseline&hour=20')
+    await map()
+    expect(JSON.parse(localStorage.getItem('gridwise-scenario') ?? '{}')).toEqual({ preset: 'evening_grid_failure', view: 'baseline', hour: 20 })
+    cleanup()
+    renderAt('/twin')
+    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 20:00–21:00, baseline schedule')
+    expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('evening_grid_failure')
+  })
+
+  it('a scenario chosen here is the one the Command Center and the top bar show', async () => {
+    backend()
+    const router = renderAt('/twin?preset=evening_grid_failure')
+    await map()
+    expect(screen.getByTitle(/Every workspace shows this scenario/).textContent).toContain('Evening')
+    fireEvent.click(within(screen.getAllByRole('navigation', { name: 'Main' })[0]).getByRole('link', { name: /^Command Center/ }))
+    // The Command Center route is lazily loaded; its first compile in the test runner can be slow.
+    expect(await screen.findByRole('region', { name: 'Energy performance indicators' }, { timeout: 15_000 })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/command')
+    expect(new URLSearchParams(router.state.location.search).get('preset')).toBe('evening_grid_failure')
+    expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('evening_grid_failure')
+  }, 30_000)
+
   it('falls back safely for an unknown preset, view or hour', async () => {
     backend()
     renderAt('/twin?preset=earthquake&view=sideways&hour=99')
-    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 18:00–19:00, optimized schedule')
+    // Unknown preset: the shared default (normal day, no outage) at midday.
+    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 12:00–13:00, optimized schedule')
   })
 
   it('changes preset from the selector and shares the context with the Resilience Center', async () => {

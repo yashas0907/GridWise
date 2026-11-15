@@ -67,8 +67,8 @@ function facts(node: TwinNodeId, t: TwinHour): Array<[string, string]> {
     case 'solar':
       return [
         ['Forecast', formatPower(t.solar.forecastKw)],
-        ['Scenario multiplier', t.solar.multiplier < 1 - 1e-9 ? `${formatPercent(t.solar.multiplier * 100, 0)} of forecast` : 'None'],
-        ['Available (forecast × multiplier)', formatPower(t.solar.availableKw)],
+        ['Solar reduction this hour', t.solar.multiplier < 1 - 1e-9 ? `Runs at ${formatPercent(t.solar.multiplier * 100, 0)} of forecast` : 'None, as forecast'],
+        ['Solar available this hour', formatPower(t.solar.availableKw)],
       ]
     case 'battery':
       return [

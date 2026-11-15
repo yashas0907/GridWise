@@ -22,7 +22,7 @@ export function AssumptionBadge({ title, description, align = 'start', className
       <button
         type="button"
         aria-describedby={id}
-        className="inline-flex items-center rounded-full border border-dashed border-line-strong px-1.5 text-[11px] font-medium text-fg-muted hover:border-fg-subtle hover:text-fg"
+        className="touch-target inline-flex items-center text-[12px] font-medium text-fg-subtle underline decoration-dotted underline-offset-[3px] hover:text-fg"
       >
         Assumption
       </button>
@@ -30,7 +30,7 @@ export function AssumptionBadge({ title, description, align = 'start', className
         role="tooltip"
         id={id}
         className={cn(
-          'pointer-events-none absolute top-full z-30 mt-2 hidden w-64 max-w-[calc(100vw-2rem)] rounded-control border border-line-strong bg-surface-700 p-3 text-left text-xs leading-relaxed text-fg-muted shadow-lg group-hover:block group-focus-within:block',
+          'pointer-events-none absolute top-full z-30 mt-2 hidden w-64 max-w-[calc(100vw-2rem)] rounded-control border border-fg bg-surface-900 p-3 text-left text-xs leading-relaxed text-fg-muted group-hover:block group-focus-within:block',
           align === 'end' ? 'right-0' : 'left-0',
         )}
       >

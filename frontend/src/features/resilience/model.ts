@@ -4,7 +4,7 @@
  */
 import type { Assumption, MetricComparison, OptimizationRunResponse, PriorityStage, Verdict } from '../../api/types'
 import { ENERGY_COLORS } from '../../domain/energy'
-import { formatEnergy, formatInr, formatNumber, formatPercent } from '../../domain/format'
+import { formatEnergy, formatInr, formatNumber, formatPercent, formatPower } from '../../domain/format'
 import { compareValues, type Change } from '../../domain/resilience'
 
 /** The four stacked series of the hourly load-service chart, served first, unserved on top. */
@@ -136,6 +136,60 @@ export function comparisonRows(run: OptimizationRunResponse): ComparisonRow[] {
   ]
 }
 
+/**
+ * The hours the outage sequence plays through: one hour before the first outage hour to one
+ * hour after the last, clamped to the day. Empty when the grid never fails.
+ */
+export function sequenceHours(run: OptimizationRunResponse): number[] {
+  const down = run.scenario.grid.availability.flatMap((available, hour) => (available ? [] : [hour]))
+  if (down.length === 0) return []
+  const first = Math.max(0, down[0] - 1)
+  const last = Math.min(23, down[down.length - 1] + 1)
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i)
+}
+
+export type OutagePhase = 'normal' | 'failure' | 'during' | 'restored'
+
+/** What the grid is doing this hour, relative to the outage spans in the scenario. */
+export function outagePhase(run: OptimizationRunResponse, hour: number): { phase: OutagePhase; headline: string } {
+  const a = run.scenario.grid.availability
+  const down = (h: number) => a[h] === false
+  const clock = `${String(hour).padStart(2, '0')}:00`
+  if (down(hour)) {
+    if (!down(hour - 1)) return { phase: 'failure', headline: `Grid fails at ${clock}` }
+    let start = hour
+    while (down(start - 1)) start--
+    let end = hour
+    while (down(end + 1)) end++
+    return { phase: 'during', headline: `Grid still down: hour ${hour - start + 1} of ${end - start + 1}` }
+  }
+  if (hour > 0 && down(hour - 1)) return { phase: 'restored', headline: `Grid restored at ${clock}` }
+  return { phase: 'normal', headline: 'Grid available' }
+}
+
+/**
+ * One schedule's response in one hour, in words, read straight from the backend arrays:
+ * the battery, then critical load, then flexible load.
+ */
+export function scheduleResponse(run: OptimizationRunResponse, view: 'baseline' | 'optimized', hour: number): string {
+  const s = view === 'optimized' ? run.optimized_schedule : run.baseline_schedule
+  const cap = run.scenario.battery.capacity_kwh
+  const stored = cap > 0 ? ` (${formatPercent((100 * s.battery_soc_kwh[hour]) / cap, 0)} stored)` : ''
+  const battery =
+    s.battery_discharge_kw[hour] > 0.05
+      ? `Battery discharges ${formatPower(s.battery_discharge_kw[hour])}${stored}.`
+      : s.battery_charge_kw[hour] > 0.05
+        ? `Battery charges ${formatPower(s.battery_charge_kw[hour])}${stored}.`
+        : `Battery idle${stored}.`
+  const critical =
+    s.critical_unserved_kw[hour] > 0.05
+      ? `${formatPower(s.critical_unserved_kw[hour])} of critical load not served`
+      : 'Critical load fully served'
+  const flexible =
+    s.flexible_unserved_kw[hour] > 0.05 ? `${formatPower(s.flexible_unserved_kw[hour])} of flexible load shed` : 'flexible load served'
+  return `${battery} ${critical}; ${flexible}.`
+}
+
 /** Plain-language kind of each backend assumption. */
 export const ASSUMPTION_KIND_LABEL: Record<Assumption['kind'], string> = {
   billing_assumption: 'Billing assumption',
@@ -177,8 +231,9 @@ export const PRIORITY_STAGES: Array<{ name: StageName; title: string; minimizes:
   },
   {
     name: 'economic',
-    title: 'Then cost',
-    minimizes: 'Energy and demand charges, carbon penalty and battery wear, keeping all three results above.',
+    title: 'Then the combined cost',
+    minimizes:
+      'The bill (energy and demand charges) plus the carbon penalty and battery wear, keeping all three results above. This is the cost the optimizer minimizes, so it is larger than the bill alone.',
     unit: 'INR',
   },
 ]

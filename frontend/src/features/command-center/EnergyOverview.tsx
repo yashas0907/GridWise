@@ -59,7 +59,7 @@ interface EnergyOverviewProps {
   onHour: (hour: number) => void
 }
 
-/** The 24-hour energy performance of the selected schedule, with the twin's selected hour marked. */
+/** The 24-hour energy performance of the selected schedule, with the selected hour marked. */
 export function EnergyOverview({ run, view, hour, onHour }: EnergyOverviewProps) {
   const [mode, setMode] = useState<OverviewMode>('balance')
   const hasOutage = run.scenario.grid.availability.some((available) => !available)
@@ -84,7 +84,7 @@ export function EnergyOverview({ run, view, hour, onHour }: EnergyOverviewProps)
   return (
     <ChartFrame
       title="Energy performance"
-      description={`${DESCRIPTION[mode]} ${view === 'optimized' ? 'Optimized' : 'Baseline'} schedule. Click an hour to show it in the twin.`}
+      description={`${DESCRIPTION[mode]} ${view === 'optimized' ? 'Optimized' : 'Baseline'} schedule. Select an hour to inspect it; the same hour is marked across this page.`}
       legend={legendFor(mode, hasOutage)}
       actions={<SegmentedControl label="Energy chart" options={MODES} value={mode} onChange={setMode} />}
       height={300}

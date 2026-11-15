@@ -110,7 +110,7 @@ export function BatteryChart({ run, view, selectedHour, onSelectHour }: BatteryC
           tickFormatter={(value: number) => formatNumber(value, 0)}
         />
         <Tooltip
-          cursor={{ fill: 'rgba(148,163,184,0.06)' }}
+          cursor={{ fill: 'var(--chart-hover-fill)' }}
           content={(props) => <BatteryTooltip row={props.payload?.[0]?.payload as BatteryRow | undefined} />}
         />
         <ReferenceLine yAxisId="kwh" y={maxSoc} stroke={ENERGY_COLORS.battery} strokeDasharray="4 4" strokeOpacity={0.5} />

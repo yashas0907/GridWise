@@ -8,7 +8,7 @@ const TONE_CLASS: Record<Tone, string> = {
   caution: 'text-warning border-warning/30 bg-warning/10',
   critical: 'text-danger border-danger/30 bg-danger/10',
   neutral: 'text-fg-muted border-line-strong bg-surface-700/60',
-  info: 'text-cyan border-cyan/30 bg-cyan/10',
+  info: 'text-accent border-accent/30 bg-accent/10',
 }
 
 const DOT_CLASS: Record<Tone, string> = {
@@ -16,7 +16,7 @@ const DOT_CLASS: Record<Tone, string> = {
   caution: 'bg-warning',
   critical: 'bg-danger',
   neutral: 'bg-fg-subtle',
-  info: 'bg-cyan',
+  info: 'bg-accent',
 }
 
 interface StatusPillProps {
@@ -31,7 +31,7 @@ export function StatusPill({ tone, children, className, title }: StatusPillProps
     <span
       title={title}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 text-[12.5px] font-medium',
         TONE_CLASS[tone],
         className,
       )}

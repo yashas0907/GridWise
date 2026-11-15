@@ -1,6 +1,7 @@
+import { usePaint } from '../campus/campusTheme'
 import { Pause, Play, RotateCcw } from 'lucide-react'
-import { cn, HourScrubber, SegmentedControl } from '../../design'
-import { ENERGY_COLORS } from '../../domain/energy'
+import { cn, HourScrubber, PRIMARY_BUTTON, SegmentedControl } from '../../design'
+import { VIEWPORT_COLORS as ENERGY_COLORS } from '../../domain/energy'
 import { formatHour, formatHourRange, formatPower } from '../../domain/format'
 import { FLOW_EPSILON_KW, type DayMarker } from '../../domain/twin'
 import { SPEEDS, type Speed } from './usePlayback'
@@ -28,7 +29,7 @@ function markerLabel(m: DayMarker): string {
 }
 
 const controlButton =
-  'inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg'
+  'touch-target inline-flex items-center gap-1.5 rounded-control border border-line-strong px-2.5 py-1.5 text-xs font-medium text-fg-muted transition-colors hover:text-fg'
 
 /**
  * Hour selection and playback. The range input is the keyboard control; the day strip under
@@ -36,13 +37,14 @@ const controlButton =
  * cells can also be clicked.
  */
 export function TwinTimeline({ hour, onHour, markers, playing, speed, onPlay, onPause, onRestart, onSpeed }: TwinTimelineProps) {
+  const paint = usePaint()
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={playing ? onPause : onPlay}
-          className={cn(controlButton, 'border-cyan/50 text-fg')}
+          className={PRIMARY_BUTTON}
           aria-label={playing ? 'Pause playback' : 'Play through the day'}
         >
           {playing ? <Pause aria-hidden size={14} /> : <Play aria-hidden size={14} />}
@@ -79,18 +81,18 @@ export function TwinTimeline({ hour, onHour, markers, playing, speed, onPlay, on
                   className={cn(
                     'relative flex h-9 w-full flex-col items-center justify-end gap-0.5 rounded-[3px] pb-1',
                     m.outage ? 'bg-danger/20' : 'bg-surface-800',
-                    m.hour === hour && 'ring-2 ring-cyan ring-inset',
+                    m.hour === hour && 'ring-2 ring-accent ring-inset',
                   )}
                 >
                   {m.batteryMode !== 'idle' && m.batteryMode !== 'unavailable' && (
                     <span
                       aria-hidden
                       className="absolute top-1 h-0.5 w-2/3 rounded-full"
-                      style={{ backgroundColor: ENERGY_COLORS.battery, opacity: m.batteryMode === 'discharging' ? 1 : 0.45 }}
+                      style={{ backgroundColor: paint(ENERGY_COLORS.battery), opacity: m.batteryMode === 'discharging' ? 1 : 0.45 }}
                     />
                   )}
-                  {critical && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: ENERGY_COLORS.unservedCritical }} />}
-                  {flexible && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: ENERGY_COLORS.unservedFlexible }} />}
+                  {critical && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedCritical) }} />}
+                  {flexible && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedFlexible) }} />}
                 </button>
               </div>
             )
@@ -106,13 +108,13 @@ export function TwinTimeline({ hour, onHour, markers, playing, speed, onPlay, on
             <span aria-hidden className="h-3 w-3.5 rounded-[2px] bg-danger/20" /> Grid outage
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: ENERGY_COLORS.unservedCritical }} /> Critical unserved
+            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedCritical) }} /> Critical unserved
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: ENERGY_COLORS.unservedFlexible }} /> Flexible unserved
+            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedFlexible) }} /> Flexible unserved
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ backgroundColor: ENERGY_COLORS.battery }} /> Battery discharging
+            <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.battery) }} /> Battery discharging
             (faint: charging)
           </li>
         </ul>

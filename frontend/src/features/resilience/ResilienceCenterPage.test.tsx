@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createQueryClient } from '../../app/queryClient'
@@ -71,9 +71,13 @@ describe('preset selection', () => {
     expect(within(cards[1]).getByText('Measured outcome, optimized')).toBeTruthy()
   })
 
-  it('opens on the extended outage by default and honours ?preset', async () => {
+  it('opens on the shared default scenario and honours ?preset', async () => {
     backend()
     renderAt('/resilience')
+    await results()
+    expect(within(scenarioGroup()).getByRole('radio', { name: /Normal test day/ }).getAttribute('aria-checked')).toBe('true')
+    cleanup()
+    renderAt('/resilience?preset=extended_grid_failure')
     await results()
     expect(within(scenarioGroup()).getByRole('radio', { name: /Extended test outage/ }).getAttribute('aria-checked')).toBe('true')
   })
@@ -82,7 +86,7 @@ describe('preset selection', () => {
     backend()
     renderAt('/resilience?preset=earthquake&hour=99&view=sideways')
     await results()
-    expect(within(scenarioGroup()).getByRole('radio', { name: /Extended test outage/ }).getAttribute('aria-checked')).toBe('true')
+    expect(within(scenarioGroup()).getByRole('radio', { name: /Normal test day/ }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getAllByRole('radio', { name: 'Optimized', checked: true }).length).toBeGreaterThan(0)
   })
 
@@ -114,6 +118,9 @@ describe('results from the backend', () => {
     // Flexible unserved went UP: shown as worse, not hidden.
     expect(within(overview).getByLabelText('+6.1%, worse than baseline')).toBeTruthy()
     expect(within(overview).getByText(/more stored energy is not better in itself/)).toBeTruthy()
+    // Each status carries its critical share, so two different outcomes never look the same.
+    expect(within(overview).getByText('100.0% critical served')).toBeTruthy()
+    expect(within(overview).getByText('98.8% critical served')).toBeTruthy()
   })
 
   it('compares the schedules metric by metric with verdicts and trade-offs', async () => {
@@ -171,6 +178,9 @@ describe('results from the backend', () => {
     const proof = screen.getByRole('heading', { name: 'Why critical load comes first' }).closest('section') as HTMLElement
     const optima = within(proof).getAllByText(/^Optimum:/).map((el) => el.parentElement?.textContent)
     expect(optima).toEqual(['Optimum: 0.0 kWh', 'Optimum: 350.0 kWh', 'Optimum: 0.0 kWh', 'Optimum: ₹31,000'])
+    // The last stage is the combined cost the optimizer minimizes, broken down into the bill and the rest.
+    expect(within(proof).getByText('Then the combined cost')).toBeTruthy()
+    expect(within(proof).getByText(/^Made up of the total billed cost ₹28,600, battery wear/)).toBeTruthy()
     expect(within(proof).getByText('Solar and the battery can cover all critical demand during the outage.')).toBeTruthy()
   })
 

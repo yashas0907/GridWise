@@ -229,10 +229,12 @@ describe('HourScrubber', () => {
 const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
 
 describe('design tokens', () => {
-  it('keep the chart palette identical to the CSS energy tokens', () => {
+  it('draw the chart palette from the CSS energy tokens, defined for every theme', () => {
     for (const key of Object.keys(ENERGY_COLORS) as EnergyKey[]) {
-      const match = new RegExp(`${ENERGY_TOKENS[key]}:\\s*(#[0-9a-fA-F]{6})`).exec(css)
-      expect(match?.[1]?.toLowerCase(), key).toBe(ENERGY_COLORS[key])
+      expect(ENERGY_COLORS[key], key).toBe(`var(${ENERGY_TOKENS[key]})`)
+      // Light (@theme) defines it, and so does the night block shared by dark and the viewport.
+      const definitions = css.match(new RegExp(`${ENERGY_TOKENS[key]}:\\s*#[0-9a-fA-F]{6}`, 'g')) ?? []
+      expect(definitions.length, key).toBeGreaterThanOrEqual(2)
     }
   })
 })

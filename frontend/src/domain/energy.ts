@@ -1,16 +1,31 @@
 /**
- * Energy palette for charts and SVG (Recharts needs literal colours). These values must
- * match the --color-energy-* tokens in src/index.css; a test checks that they do.
+ * Energy palette for charts and SVG, as CSS variables so every chart follows the theme
+ * (light, dark, or the campus viewport). A test checks each variable exists in index.css.
  */
 export const ENERGY_COLORS = {
-  grid: '#60a5fa',
-  solar: '#fbbf24',
-  battery: '#a78bfa',
-  ev: '#22d3ee',
-  critical: '#e6edf7',
-  flexible: '#94a3b8',
-  unservedCritical: '#f87171',
-  unservedFlexible: '#fb923c',
+  grid: 'var(--color-energy-grid)',
+  solar: 'var(--color-energy-solar)',
+  battery: 'var(--color-energy-battery)',
+  ev: 'var(--color-energy-ev)',
+  critical: 'var(--color-energy-critical)',
+  flexible: 'var(--color-energy-flexible)',
+  unservedCritical: 'var(--color-energy-unserved-critical)',
+  unservedFlexible: 'var(--color-energy-unserved-flexible)',
+} as const
+
+/**
+ * The same palette for the dark viewport onto the campus (the `.viewport` tokens in
+ * index.css): brighter values that read on the night-lit site.
+ */
+export const VIEWPORT_COLORS = {
+  grid: '#57bdb2',
+  solar: '#f2b544',
+  battery: '#a98bf2',
+  ev: '#e58bcf',
+  critical: '#f5ede3',
+  flexible: '#8e8191',
+  unservedCritical: '#ff5468',
+  unservedFlexible: '#f0814a',
 } as const
 
 export type EnergyKey = keyof typeof ENERGY_COLORS
@@ -29,10 +44,10 @@ export const ENERGY_TOKENS: Record<EnergyKey, string> = {
 
 /** Chart chrome colours (axes, grid lines, tooltips). */
 export const CHART_COLORS = {
-  axis: '#8090a6',
-  gridLine: 'rgba(148, 163, 184, 0.10)',
-  cursor: 'rgba(34, 211, 238, 0.35)',
-  /** The selected hour: brand cyan (interaction), not an energy series. */
-  selection: '#22d3ee',
-  tariff: '#9aa8bf',
+  axis: 'var(--chart-label)',
+  gridLine: 'var(--chart-rule)',
+  cursor: 'var(--chart-axis)',
+  /** The selected hour: ink (interaction), not an energy series. */
+  selection: 'var(--color-fg)',
+  tariff: 'var(--chart-baseline)',
 } as const

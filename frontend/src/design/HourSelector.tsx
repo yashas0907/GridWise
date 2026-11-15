@@ -94,7 +94,7 @@ export function HourSelector({ label, value, onChange, selectedMeaning, tone = '
                   ? tone === 'danger'
                     ? 'border-danger/60 bg-danger/25 text-fg'
                     : 'border-warning/60 bg-warning/20 text-fg'
-                  : 'border-line bg-surface-800 text-fg-subtle hover:border-line-strong hover:text-fg-muted',
+                  : 'border-line-strong bg-surface-800 text-fg-subtle hover:text-fg',
               )}
             >
               {String(hour).padStart(2, '0')}

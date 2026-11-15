@@ -2,15 +2,25 @@
  * GridWise mark: three supply nodes feeding one campus bus, the shape of the product's
  * energy-flow model. Also used as the favicon (public/favicon.svg).
  */
-export function LogoMark({ size = 28 }: { size?: number }) {
+/**
+ * Mark colours, in the brand palette with their meanings: solar gold, grid verdigris, the ivory
+ * campus bus, and sage for the optimized output. The landing and the app share one mark.
+ */
+const MARK = {
+  app: { plate: '#110D13', line: '#F5EDE3', solar: '#F2B544', grid: '#57BDB2', bus: '#F5EDE3', out: '#B2D86B' },
+  landing: { plate: '#110D13', line: '#F5EDE3', solar: '#F2B544', grid: '#57BDB2', bus: '#F5EDE3', out: '#B2D86B' },
+} as const
+
+export function LogoMark({ size = 28, palette = 'landing' }: { size?: number; palette?: keyof typeof MARK }) {
+  const c = MARK[palette]
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden>
-      <rect x="1" y="1" width="30" height="30" rx="8" fill="#111A2C" stroke="rgba(148,163,184,0.22)" />
-      <path d="M9 10.5 16 16M9 21.5 16 16M16 16h7.5" stroke="#22D3EE" strokeWidth="1.75" strokeLinecap="round" />
-      <circle cx="9" cy="10.5" r="2.25" fill="#FBBF24" />
-      <circle cx="9" cy="21.5" r="2.25" fill="#60A5FA" />
-      <circle cx="16" cy="16" r="2.5" fill="#E6EDF7" />
-      <circle cx="23.5" cy="16" r="2.25" fill="#34D399" />
+      <rect x="1" y="1" width="30" height="30" rx="4" fill={c.plate} />
+      <path d="M9 10.5 16 16M9 21.5 16 16M16 16h7.5" stroke={c.line} strokeWidth="1.75" strokeLinecap="round" />
+      <circle cx="9" cy="10.5" r="2.25" fill={c.solar} />
+      <circle cx="9" cy="21.5" r="2.25" fill={c.grid} />
+      <circle cx="16" cy="16" r="2.5" fill={c.bus} />
+      <circle cx="23.5" cy="16" r="2.25" fill={c.out} />
     </svg>
   )
 }
@@ -18,8 +28,8 @@ export function LogoMark({ size = 28 }: { size?: number }) {
 export function Wordmark() {
   return (
     <span className="flex items-center gap-2.5">
-      <LogoMark />
-      <span className="text-[15px] font-semibold tracking-tight text-fg">GridWise</span>
+      <LogoMark palette="app" />
+      <span className="font-display text-[19px] font-semibold tracking-[-0.01em] text-fg">GridWise</span>
     </span>
   )
 }

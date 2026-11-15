@@ -105,7 +105,7 @@ function BalanceChart({ run, view, selectedHour, onSelectHour }: Omit<EnergyOver
         />
         <YAxis width={48} tick={axisTick} tickLine={false} axisLine={false} tickFormatter={(value: number) => formatNumber(value, 0)} />
         <Tooltip
-          cursor={{ fill: 'rgba(148,163,184,0.06)' }}
+          cursor={{ fill: 'var(--chart-hover-fill)' }}
           content={(props) => <BalanceTooltip row={props.payload?.[0]?.payload as EnergyBalanceRow | undefined} />}
         />
         <ReferenceLine y={0} stroke={CHART_COLORS.gridLine} />

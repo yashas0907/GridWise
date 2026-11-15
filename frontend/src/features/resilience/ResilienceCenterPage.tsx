@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react'
 import { Waypoints } from 'lucide-react'
 import { Link } from 'react-router'
 import { presetRunRequest, usePresetRuns, usePresets, usePresetScenario, useRun } from '../../api/queries'
-import type { OptimizationRunResponse, PresetId } from '../../api/types'
+import type { OptimizationRunResponse } from '../../api/types'
 import { NAV_ITEMS } from '../../app/navigation'
 import { PageHeader } from '../../app/PageHeader'
 import {
@@ -11,7 +12,6 @@ import {
   Panel,
   SegmentedControl,
   Skeleton,
-  StatusPill,
   type LegendItem,
 } from '../../design'
 import { CHART_COLORS, ENERGY_COLORS } from '../../domain/energy'
@@ -24,14 +24,13 @@ import { DisruptionTimeline } from './DisruptionTimeline'
 import { HourInspector } from './HourInspector'
 import { CriticalShortfallStrip, LoadServiceChart, LoadServiceTable } from './LoadServiceChart'
 import { LOAD_SERIES } from './model'
+import { OutageSequence } from './OutageSequence'
 import { PresetSelector } from './PresetSelector'
 import { PriorityProof } from './PriorityProof'
 import { SCHEDULE_VIEWS, useScenarioParams } from '../shared/useScenarioParams'
 import { ResilienceOverview } from './ResilienceOverview'
 import { presetTarget, useRegisterCopilotContext } from '../copilot/copilotStore'
 
-/** Opens on the extended outage: the clearest demonstration of critical-load protection. */
-export const DEFAULT_PRESET: PresetId = 'extended_grid_failure'
 
 const OUTAGE_LEGEND: LegendItem = { label: 'Grid outage', color: ENERGY_COLORS.unservedCritical, shape: 'band' }
 
@@ -41,12 +40,15 @@ function Results({
   hour,
   setView,
   setHour,
+  intro,
 }: {
   run: OptimizationRunResponse
   view: ScheduleView
   hour: number
   setView: (view: ScheduleView) => void
   setHour: (hour: number) => void
+  /** The scenario summary, placed after the outage sequence so Play is in the first view. */
+  intro?: ReactNode
 }) {
   const hasOutage = run.scenario.grid.availability.some((available) => !available)
   const viewToggle = <SegmentedControl label="Schedule shown" options={SCHEDULE_VIEWS} value={view} onChange={setView} />
@@ -55,6 +57,10 @@ function Results({
 
   return (
     <>
+      <OutageSequence run={run} hour={hour} setHour={setHour} view={view} setView={setView} />
+
+      {intro}
+
       <section aria-label="Resilience overview">
         <ResilienceOverview run={run} />
       </section>
@@ -160,7 +166,7 @@ const COPILOT_OWNER = Symbol('resilience-center')
 
 export function ResilienceCenterPage() {
   const presets = usePresets()
-  const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data, DEFAULT_PRESET)
+  const { presetId, view, hour, search, selectPreset, setView, setHour } = useScenarioParams(presets.data)
   const outcomes = usePresetRuns(presets.data?.map((preset) => preset.id) ?? [])
   const scenario = usePresetScenario(presetId)
   const run = useRun(presetId ? presetRunRequest(presetId) : null)
@@ -168,12 +174,44 @@ export function ResilienceCenterPage() {
   const nav = NAV_ITEMS.find((item) => item.path === '/resilience')
   useRegisterCopilotContext(presetTarget('resilience', presetId, run.data, view, hour), COPILOT_OWNER)
 
+  const intro = summary && (
+    <Panel variant="hero">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold text-fg">{splitPresetName(summary.name).title}</h2>
+          <p className="mt-1 text-sm leading-relaxed text-fg-muted">{summary.description}</p>
+          <p className="mt-2 text-xs text-fg-subtle">
+            {summary.outage_hours.length > 0
+              ? `Grid down ${formatHourSpans(summary.outage_hours)}.`
+              : 'Grid available all day.'}{' '}
+            {scenario.data
+              ? `Battery ${formatEnergy(scenario.data.battery.capacity_kwh, 0)}, ${scenario.data.battery.max_discharge_kw} kW.`
+              : ''}
+          </p>
+          <Link
+            to={`/twin${search}`}
+            className="touch-target mt-3 inline-flex items-center gap-1.5 rounded-control border border-line-strong px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg"
+          >
+            <Waypoints aria-hidden size={14} />
+            See this hour in the Digital Twin
+          </Link>
+        </div>
+        {scenario.data ? (
+          <DisruptionTimeline scenario={scenario.data} />
+        ) : scenario.isError ? (
+          <ErrorPanel error={scenario.error} onRetry={() => void scenario.refetch()} />
+        ) : (
+          <Skeleton className="h-16 w-full" />
+        )}
+      </div>
+    </Panel>
+  )
+
   return (
     <>
       <PageHeader
         title="Resilience Center"
         description={nav?.summary ?? ''}
-        context={<StatusPill tone="neutral">Simulated scenarios, synthetic data</StatusPill>}
       />
 
       <div className="space-y-5">
@@ -198,38 +236,6 @@ export function ResilienceCenterPage() {
           )}
         </section>
 
-        {summary && (
-          <Panel variant="hero">
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center">
-              <div className="min-w-0">
-                <h2 className="text-lg font-semibold text-fg">{splitPresetName(summary.name).title}</h2>
-                <p className="mt-1 text-sm leading-relaxed text-fg-muted">{summary.description}</p>
-                <p className="mt-2 text-xs text-fg-subtle">
-                  {summary.outage_hours.length > 0
-                    ? `Grid down ${formatHourSpans(summary.outage_hours)}.`
-                    : 'Grid available all day.'}{' '}
-                  {scenario.data
-                    ? `Battery ${formatEnergy(scenario.data.battery.capacity_kwh, 0)}, ${scenario.data.battery.max_discharge_kw} kW.`
-                    : ''}
-                </p>
-                <Link
-                  to={`/twin${search}`}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
-                >
-                  <Waypoints aria-hidden size={14} />
-                  See this hour in the Digital Twin
-                </Link>
-              </div>
-              {scenario.data ? (
-                <DisruptionTimeline scenario={scenario.data} />
-              ) : scenario.isError ? (
-                <ErrorPanel error={scenario.error} onRetry={() => void scenario.refetch()} />
-              ) : (
-                <Skeleton className="h-16 w-full" />
-              )}
-            </div>
-          </Panel>
-        )}
 
         {presetId &&
           (run.isPending ? (
@@ -237,7 +243,7 @@ export function ResilienceCenterPage() {
           ) : run.isError ? (
             <ErrorPanel error={run.error} onRetry={() => void run.refetch()} />
           ) : (
-            <Results run={run.data} view={view} hour={hour} setView={setView} setHour={setHour} />
+            <Results run={run.data} view={view} hour={hour} setView={setView} setHour={setHour} intro={intro} />
           ))}
       </div>
     </>

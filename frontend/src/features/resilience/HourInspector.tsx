@@ -61,7 +61,7 @@ export function HourInspector({ run, hour, onSelectHour }: HourInspectorProps) {
   ]
 
   const tone = (text: string, alert?: 'critical' | 'flexible') =>
-    alert && text !== formatPower(0) ? (alert === 'critical' ? 'text-danger' : 'text-energy-unserved-flexible') : 'text-fg'
+    alert && text !== formatPower(0) ? (alert === 'critical' ? 'text-danger' : 'text-warning') : 'text-fg'
 
   return (
     <div className="space-y-4">

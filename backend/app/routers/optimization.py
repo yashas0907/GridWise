@@ -9,7 +9,7 @@ from app.services.errors import (
     ScheduleValidationError,
     SolverFailureError,
 )
-from app.services.optimization_service import run_optimization
+from app.services.solver_pool import run_isolated
 
 logger = logging.getLogger(__name__)
 
@@ -28,10 +28,11 @@ def run(request: OptimizationRunRequest | None = None) -> OptimizationRunRespons
     """Run the baseline strategy and the MILP optimization, then compare them.
 
     The body is optional: without one, the default campus scenario is used.
-    (A plain ``def`` endpoint, so FastAPI runs the CPU-bound solve in a worker thread.)
+    (A plain ``def`` endpoint: the request thread waits while the solve runs in a separate
+    worker process with a hard deadline, so a stuck solve can never freeze the API.)
     """
     try:
-        return run_optimization(request)
+        return run_isolated(request)
     except InfeasibleScenarioError as exc:
         raise HTTPException(
             status_code=422,

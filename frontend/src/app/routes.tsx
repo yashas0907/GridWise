@@ -9,12 +9,19 @@ import { AppLoading, NotFoundPage, RouteErrorPage } from './StatusPages'
 export const routes: RouteObject[] = [
   {
     path: '/',
-    Component: AppShell,
     ErrorBoundary: RouteErrorPage,
     HydrateFallback: AppLoading,
     children: [
       {
+        // The cinematic landing page: full screen, outside the workspace shell.
         index: true,
+        lazy: async () => ({ Component: (await import('../features/landing/LandingPage')).LandingPage }),
+      },
+      {
+        Component: AppShell,
+        children: [
+      {
+        path: 'command',
         lazy: async () => ({
           Component: (await import('../features/command-center/CommandCenterPage')).CommandCenterPage,
         }),
@@ -42,6 +49,8 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('../features/copilot/CopilotPage')).CopilotPage }),
       },
       { path: '*', Component: NotFoundPage },
+        ],
+      },
     ],
   },
 ]

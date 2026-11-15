@@ -4,7 +4,7 @@ import { downloadText, toCsv } from '../shared/download'
 import { hourlyScheduleCsv, metricComparisonCsv, rawJson, scenarioMatrixCsv, type MatrixRow } from './analyticsModel'
 
 const button =
-  'inline-flex items-center gap-2 rounded-control border border-line bg-surface-800 px-3 py-2 text-sm text-fg transition-colors hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center gap-2 rounded-control border border-line-strong bg-surface-800 px-3 py-2 text-sm text-fg transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 /**
  * Exports of exactly what the backend returned: CSV at full precision, the raw JSON response,

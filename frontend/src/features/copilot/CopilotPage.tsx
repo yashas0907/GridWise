@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { presetRunRequest, usePresets, useRun } from '../../api/queries'
-import type { PresetId } from '../../api/types'
 import { NAV_ITEMS } from '../../app/navigation'
 import { PageHeader } from '../../app/PageHeader'
 import { EmptyState, ErrorPanel, HourScrubber, Panel, SegmentedControl, Skeleton, StatusPill } from '../../design'
@@ -15,7 +14,6 @@ import { useCopilot, type CopilotTarget } from './copilotStore'
 import { ENGINE_LABEL } from './engine/engine'
 import { topicGroups } from './suggestions'
 
-const COPILOT_DEFAULT_PRESET: PresetId = 'normal_day'
 
 const SOURCES = [
   { value: 'preset', label: 'Preset scenarios' },
@@ -46,7 +44,7 @@ function Intro({ target, onAsk }: { target: CopilotTarget | null; onAsk: (q: str
 export function CopilotPage() {
   const presets = usePresets()
   const [params, setParams] = useSearchParams()
-  const scenario = useScenarioParams(presets.data, COPILOT_DEFAULT_PRESET)
+  const scenario = useScenarioParams(presets.data)
   const { studioRun, answers, ask } = useCopilot()
   const [inspectedId, setInspectedId] = useState<string | null>(null)
   const nav = NAV_ITEMS.find((item) => item.path === '/copilot')
@@ -106,7 +104,7 @@ export function CopilotPage() {
               ) : (
                 <p className="text-xs text-fg-subtle">
                   To explain a custom scenario, submit it with Run optimization in the{' '}
-                  <Link to="/studio" className="text-cyan underline underline-offset-2">
+                  <Link to="/studio" className="text-accent underline underline-offset-2">
                     Optimization Studio
                   </Link>
                   . Drafts that have not been run are never explained.
@@ -164,7 +162,7 @@ export function CopilotPage() {
                 <div className="space-y-4">
                   {topicGroups(target).map((group) => (
                     <div key={group.id}>
-                      <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-fg-subtle">{group.label}</h3>
+                      <h3 className="mb-1.5 text-[13px] font-semibold text-fg-muted">{group.label}</h3>
                       <QuestionButtons questions={group.questions} onAsk={askNow} />
                     </div>
                   ))}

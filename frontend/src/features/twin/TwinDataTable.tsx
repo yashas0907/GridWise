@@ -45,7 +45,7 @@ export function TwinDataTable({ run, view, hour, onSelectHour }: { run: Optimiza
           {rows.map((t) => (
             <tr
               key={t.hour}
-              className={cn('border-t border-line', t.hour === hour && 'bg-cyan/10', !t.gridAvailable && 'text-danger')}
+              className={cn('border-t border-line', t.hour === hour && 'bg-accent/10', !t.gridAvailable && 'text-danger')}
               aria-current={t.hour === hour ? 'true' : undefined}
             >
               <th scope="row" className="whitespace-nowrap px-3 py-1.5 text-left font-normal">
