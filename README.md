@@ -18,7 +18,7 @@ GridWise coordinates solar generation, battery storage, EV charging and flexible
 | Analytics | `/analytics` | Energy, cost, carbon and resilience for the presets; CSV, JSON and print/PDF export |
 | Copilot | `/copilot` | Rule-based explanations; every number is cited back to a backend field |
 
-## Architecture
+## ARCHITECTURE
 
 ```
 Browser (React SPA, static files)
