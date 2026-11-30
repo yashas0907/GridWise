@@ -22,7 +22,7 @@ import { formatEnergy, formatInr, formatNumber, formatPercent, formatPower } fro
  */
 export const TIME_STEP_HOURS = 1
 
-export const SCOPE_LABEL = 'Scenario analytics: five simulated 24-hour presets solved by the optimizer. Not historical or measured data.'
+export const SCOPE_LABEL = 'Five simulated days on an example campus, each planned by GridWise. Not real or historical data.'
 
 export const SCHEDULES: ScheduleView[] = ['baseline', 'optimized']
 
@@ -174,7 +174,7 @@ export function billPerKwhServed(run: OptimizationRunResponse, view: ScheduleVie
   return finite(bill) && finite(served) && served > 1e-9 ? bill / served : null
 }
 
-export const BILL_PER_KWH_FORMULA = 'Billed cost per kWh served = total billed cost ÷ energy served (buildings + EV)'
+export const BILL_PER_KWH_FORMULA = 'Cost per kWh delivered = electricity bill ÷ energy delivered (buildings + cars)'
 
 // ---------------------------------------------------------------------------------------
 // Executive energy totals, resilience comparison
@@ -193,12 +193,12 @@ export function energyTotals(run: OptimizationRunResponse): PairRow[] {
   const o = run.optimized_metrics
   const served = { baseline: energyServed(run, 'baseline'), optimized: energyServed(run, 'optimized') }
   return [
-    { label: 'Grid energy imported', source: 'total_grid_import_kwh', baseline: b.total_grid_import_kwh, optimized: o.total_grid_import_kwh, unit: 'kWh' },
-    { label: 'Solar energy used', source: 'solar_utilized_kwh', baseline: b.solar_utilized_kwh, optimized: o.solar_utilized_kwh, unit: 'kWh' },
-    { label: 'Battery energy discharged', source: 'battery_discharged_kwh', baseline: b.battery_discharged_kwh, optimized: o.battery_discharged_kwh, unit: 'kWh' },
-    { label: 'Battery energy charged', source: 'battery_charged_kwh', baseline: b.battery_charged_kwh, optimized: o.battery_charged_kwh, unit: 'kWh' },
-    { label: 'Building energy served', source: 'sum of critical_served_kw + flexible_served_kw', baseline: served.baseline.buildingKwh, optimized: served.optimized.buildingKwh, unit: 'kWh' },
-    { label: 'EV energy delivered', source: 'ev_energy_delivered_kwh', baseline: b.ev_energy_delivered_kwh, optimized: o.ev_energy_delivered_kwh, unit: 'kWh' },
+    { label: 'From the grid', source: 'total_grid_import_kwh', baseline: b.total_grid_import_kwh, optimized: o.total_grid_import_kwh, unit: 'kWh' },
+    { label: 'Solar used', source: 'solar_utilized_kwh', baseline: b.solar_utilized_kwh, optimized: o.solar_utilized_kwh, unit: 'kWh' },
+    { label: 'Given by the battery', source: 'battery_discharged_kwh', baseline: b.battery_discharged_kwh, optimized: o.battery_discharged_kwh, unit: 'kWh' },
+    { label: 'Put into the battery', source: 'battery_charged_kwh', baseline: b.battery_charged_kwh, optimized: o.battery_charged_kwh, unit: 'kWh' },
+    { label: 'Delivered to buildings', source: 'sum of critical_served_kw + flexible_served_kw', baseline: served.baseline.buildingKwh, optimized: served.optimized.buildingKwh, unit: 'kWh' },
+    { label: 'Delivered to cars', source: 'ev_energy_delivered_kwh', baseline: b.ev_energy_delivered_kwh, optimized: o.ev_energy_delivered_kwh, unit: 'kWh' },
   ]
 }
 
@@ -208,11 +208,11 @@ export function solarAndBattery(run: OptimizationRunResponse): PairRow[] {
   return [
     { label: 'Solar available', source: 'total_solar_generation_kwh', baseline: b.total_solar_generation_kwh, optimized: o.total_solar_generation_kwh, unit: 'kWh' },
     { label: 'Solar used', source: 'solar_utilized_kwh', baseline: b.solar_utilized_kwh, optimized: o.solar_utilized_kwh, unit: 'kWh' },
-    { label: 'Solar curtailed', source: 'solar_curtailed_kwh', baseline: b.solar_curtailed_kwh, optimized: o.solar_curtailed_kwh, unit: 'kWh' },
-    { label: 'Battery charged', source: 'battery_charged_kwh', baseline: b.battery_charged_kwh, optimized: o.battery_charged_kwh, unit: 'kWh' },
-    { label: 'Battery discharged', source: 'battery_discharged_kwh', baseline: b.battery_discharged_kwh, optimized: o.battery_discharged_kwh, unit: 'kWh' },
-    { label: 'Equivalent full cycles', source: 'battery_equivalent_full_cycles', baseline: b.battery_equivalent_full_cycles, optimized: o.battery_equivalent_full_cycles, unit: 'ratio' },
-    { label: 'Stored at end of day', source: 'battery_final_soc_kwh', baseline: b.battery_final_soc_kwh, optimized: o.battery_final_soc_kwh, unit: 'kWh' },
+    { label: 'Solar wasted', source: 'solar_curtailed_kwh', baseline: b.solar_curtailed_kwh, optimized: o.solar_curtailed_kwh, unit: 'kWh' },
+    { label: 'Battery filled', source: 'battery_charged_kwh', baseline: b.battery_charged_kwh, optimized: o.battery_charged_kwh, unit: 'kWh' },
+    { label: 'Battery gave', source: 'battery_discharged_kwh', baseline: b.battery_discharged_kwh, optimized: o.battery_discharged_kwh, unit: 'kWh' },
+    { label: 'Full fill-and-empty cycles', source: 'battery_equivalent_full_cycles', baseline: b.battery_equivalent_full_cycles, optimized: o.battery_equivalent_full_cycles, unit: 'ratio' },
+    { label: 'Left in battery at end of day', source: 'battery_final_soc_kwh', baseline: b.battery_final_soc_kwh, optimized: o.battery_final_soc_kwh, unit: 'kWh' },
   ]
 }
 
@@ -225,18 +225,18 @@ export function resilienceRows(run: OptimizationRunResponse): ResilienceRow[] {
   const o = run.resilience.optimized
   const pct = (v: number | null) => (v === null ? null : v * 100)
   return [
-    { label: 'Critical load served', source: 'critical_load_served_percentage', baseline: b.critical_load_served_percentage, optimized: o.critical_load_served_percentage, unit: '%', direction: 'higher' },
-    { label: 'Flexible load served', source: 'flexible_load_served_percentage', baseline: b.flexible_load_served_percentage, optimized: o.flexible_load_served_percentage, unit: '%', direction: 'higher' },
-    { label: 'Total load served', source: 'total_load_served_percentage', baseline: b.total_load_served_percentage, optimized: o.total_load_served_percentage, unit: '%', direction: 'higher' },
-    { label: 'Critical load reliability', source: 'critical_load_reliability', baseline: pct(b.critical_load_reliability), optimized: pct(o.critical_load_reliability), unit: '%', direction: 'higher' },
-    { label: 'Critical loss-of-load hours', source: 'critical_loss_of_load_hours', baseline: b.critical_loss_of_load_hours, optimized: o.critical_loss_of_load_hours, unit: 'h', direction: 'lower' },
-    { label: 'Critical energy unserved', source: 'unserved_critical_energy_kwh', baseline: b.unserved_critical_energy_kwh, optimized: o.unserved_critical_energy_kwh, unit: 'kWh', direction: 'lower' },
-    { label: 'Flexible energy unserved', source: 'unserved_flexible_energy_kwh', baseline: b.unserved_flexible_energy_kwh, optimized: o.unserved_flexible_energy_kwh, unit: 'kWh', direction: 'lower' },
-    { label: 'EV energy unserved', source: 'ev_unserved_energy_kwh', baseline: b.ev_unserved_energy_kwh, optimized: o.ev_unserved_energy_kwh, unit: 'kWh', direction: 'lower' },
-    { label: 'Battery energy delivered in outages', source: 'battery_energy_delivered_during_outages_kwh', baseline: b.battery_energy_delivered_during_outages_kwh, optimized: o.battery_energy_delivered_during_outages_kwh, unit: 'kWh', direction: 'neutral' },
-    { label: 'Solar energy used in outages', source: 'solar_energy_used_during_outages_kwh', baseline: b.solar_energy_used_during_outages_kwh, optimized: o.solar_energy_used_during_outages_kwh, unit: 'kWh', direction: 'neutral' },
-    { label: 'Stored at end of day', source: 'battery_final_soc_kwh', baseline: b.battery_final_soc_kwh, optimized: o.battery_final_soc_kwh, unit: 'kWh', direction: 'neutral' },
-    { label: 'Shortfall against end-of-day requirement', source: 'terminal_soc_shortfall_kwh', baseline: b.terminal_soc_shortfall_kwh, optimized: o.terminal_soc_shortfall_kwh, unit: 'kWh', direction: 'lower' },
+    { label: 'Essential power kept on', source: 'critical_load_served_percentage', baseline: b.critical_load_served_percentage, optimized: o.critical_load_served_percentage, unit: '%', direction: 'higher' },
+    { label: 'Flexible use kept on', source: 'flexible_load_served_percentage', baseline: b.flexible_load_served_percentage, optimized: o.flexible_load_served_percentage, unit: '%', direction: 'higher' },
+    { label: 'All power needs met', source: 'total_load_served_percentage', baseline: b.total_load_served_percentage, optimized: o.total_load_served_percentage, unit: '%', direction: 'higher' },
+    { label: 'Hours with essentials fully on', source: 'critical_load_reliability', baseline: pct(b.critical_load_reliability), optimized: pct(o.critical_load_reliability), unit: '%', direction: 'higher' },
+    { label: 'Hours essentials lost power', source: 'critical_loss_of_load_hours', baseline: b.critical_loss_of_load_hours, optimized: o.critical_loss_of_load_hours, unit: 'h', direction: 'lower' },
+    { label: 'Essential power lost', source: 'unserved_critical_energy_kwh', baseline: b.unserved_critical_energy_kwh, optimized: o.unserved_critical_energy_kwh, unit: 'kWh', direction: 'lower' },
+    { label: 'Flexible use paused', source: 'unserved_flexible_energy_kwh', baseline: b.unserved_flexible_energy_kwh, optimized: o.unserved_flexible_energy_kwh, unit: 'kWh', direction: 'lower' },
+    { label: 'EV charging missed', source: 'ev_unserved_energy_kwh', baseline: b.ev_unserved_energy_kwh, optimized: o.ev_unserved_energy_kwh, unit: 'kWh', direction: 'lower' },
+    { label: 'Battery power during blackouts', source: 'battery_energy_delivered_during_outages_kwh', baseline: b.battery_energy_delivered_during_outages_kwh, optimized: o.battery_energy_delivered_during_outages_kwh, unit: 'kWh', direction: 'neutral' },
+    { label: 'Solar used during blackouts', source: 'solar_energy_used_during_outages_kwh', baseline: b.solar_energy_used_during_outages_kwh, optimized: o.solar_energy_used_during_outages_kwh, unit: 'kWh', direction: 'neutral' },
+    { label: 'Left in battery at end of day', source: 'battery_final_soc_kwh', baseline: b.battery_final_soc_kwh, optimized: o.battery_final_soc_kwh, unit: 'kWh', direction: 'neutral' },
+    { label: 'Battery short of tomorrow’s need', source: 'terminal_soc_shortfall_kwh', baseline: b.terminal_soc_shortfall_kwh, optimized: o.terminal_soc_shortfall_kwh, unit: 'kWh', direction: 'lower' },
   ]
 }
 

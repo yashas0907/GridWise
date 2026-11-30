@@ -19,9 +19,9 @@ export function PriorityProof({ run }: { run: OptimizationRunResponse }) {
   return (
     <div className="space-y-5">
       <p className="text-sm leading-relaxed text-fg-muted">
-        Critical loads (labs, servers, medical and safety systems) come first because losing them has consequences
-        that money cannot offset. So the solver does not weigh them against cost with a penalty: it solves four
-        problems in order, and each one must keep the result of the one before it.
+        Essential buildings (labs, servers, medical and safety systems) come first, because losing them costs more than
+        money. So GridWise never trades them for savings: it plans in four steps, and each step must keep the result of
+        the one before it.
       </p>
 
       <ol className="space-y-0">
@@ -52,7 +52,7 @@ export function PriorityProof({ run }: { run: OptimizationRunResponse }) {
                   <p className="text-sm font-medium text-fg">{stage.title}</p>
                   {lexicographic && value !== null && (
                     <p className="text-sm font-semibold text-fg tabular">
-                      <span className="sr-only">Optimum: </span>
+                      <span className="sr-only">Best result: </span>
                       {value}
                     </p>
                   )}
@@ -60,14 +60,14 @@ export function PriorityProof({ run }: { run: OptimizationRunResponse }) {
                 <p className="mt-0.5 text-sm text-fg-muted">{stage.minimizes}</p>
                 {lexicographic && stage.name === 'economic' && (
                   <p className="mt-1 text-xs text-fg-subtle tabular">
-                    Made up of the total billed cost {formatInr(run.optimized_metrics.total_billed_cost_inr)}, battery wear{' '}
-                    {formatInr(run.optimized_metrics.battery_wear_cost_inr)} and the carbon penalty {formatInr(run.optimized_metrics.carbon_penalty_inr)}.
+                    That is the bill {formatInr(run.optimized_metrics.total_billed_cost_inr)}, plus battery wear{' '}
+                    {formatInr(run.optimized_metrics.battery_wear_cost_inr)} and a carbon price of {formatInr(run.optimized_metrics.carbon_penalty_inr)}.
                   </p>
                 )}
                 {lexicographic && measured && (
                   <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
                     <SolverStatusPill status={measured.status} />
-                    solved in {formatDuration(measured.solve_time_ms)}
+                    in {formatDuration(measured.solve_time_ms)}
                   </p>
                 )}
               </div>
@@ -78,36 +78,35 @@ export function PriorityProof({ run }: { run: OptimizationRunResponse }) {
 
       {!lexicographic && (
         <p className="rounded-control border border-line bg-ink-950/40 p-3 text-sm text-fg-muted">
-          This run used a single economic solve because load shedding is disabled for the scenario, so no stage values
-          exist to show. The order above is how priorities are applied when shedding is allowed.
+          This scenario does not allow pausing power, so GridWise simply found the cheapest plan in one step. The order
+          above applies when pausing is allowed.
         </p>
       )}
 
       {lexicographic && critical?.objective_value != null && hasOutage && (
         <div className="rounded-control border border-line bg-ink-950/40 p-3 text-sm leading-relaxed text-fg-muted">
-          <p className="font-medium text-fg">Check against physics</p>
+          <p className="font-medium text-fg">Is this the best possible? A physics check</p>
           {bound.kwh > 0.05 ? (
             <p className="mt-1">
-              In {formatHourSpans(bound.hours)} the critical demand is larger than the available solar plus the
-              battery's maximum discharge power, so at least {formatEnergy(bound.kwh)} of critical load cannot be served
-              by any schedule.{' '}
+              In {formatHourSpans(bound.hours)} the essential buildings need more than the sun and the battery can give at
+              full speed, so at least {formatEnergy(bound.kwh)} of essential power is lost whatever anyone does.{' '}
               {Math.abs(critical.objective_value - bound.kwh) <= 0.05
-                ? `The solver's minimum, ${formatEnergy(critical.objective_value)}, equals this limit.`
-                : `The solver's minimum, ${formatEnergy(critical.objective_value)}, is higher because the battery's stored energy runs out as well.`}
+                ? `GridWise’s loss, ${formatEnergy(critical.objective_value)}, is exactly this limit: nothing could do better.`
+                : `GridWise’s loss, ${formatEnergy(critical.objective_value)}, is a bit higher because the battery also runs empty.`}
             </p>
           ) : critical.objective_value > 0.05 ? (
             <p className="mt-1">
-              No single outage hour exceeds solar plus the battery's power limit, so the{' '}
-              {formatEnergy(critical.objective_value)} shortfall comes from stored energy running out over the outage.
+              In every blackout hour the sun and battery could keep up, so the{' '}
+              {formatEnergy(critical.objective_value)} loss comes from the battery running empty over the blackout.
             </p>
           ) : (
-            <p className="mt-1">Solar and the battery can cover all critical demand during the outage.</p>
+            <p className="mt-1">Solar and the battery can cover the essential buildings for the whole blackout.</p>
           )}
         </div>
       )}
 
       <p className="flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
-        Overall: <SolverStatusPill status={solver.status} /> total solve time {formatDuration(solver.solve_time_ms)}
+        Overall: <SolverStatusPill status={solver.status} /> planned in {formatDuration(solver.solve_time_ms)}
       </p>
     </div>
   )

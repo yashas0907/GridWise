@@ -9,10 +9,10 @@ const R = 12
 const CW = (W - L - R) / 24
 const SOC = { y: 40, h: 92 }
 const ROWS = [
-  { key: 'critical', view: 'baseline', label: 'Critical · baseline', y: 148 },
-  { key: 'critical', view: 'optimized', label: 'Critical · optimized', y: 166 },
-  { key: 'flexible', view: 'baseline', label: 'Flexible · baseline', y: 192 },
-  { key: 'flexible', view: 'optimized', label: 'Flexible · optimized', y: 210 },
+  { key: 'critical', view: 'baseline', label: 'Essential · without', y: 148 },
+  { key: 'critical', view: 'optimized', label: 'Essential · with', y: 166 },
+  { key: 'flexible', view: 'baseline', label: 'Flexible · without', y: 192 },
+  { key: 'flexible', view: 'optimized', label: 'Flexible · with', y: 210 },
 ] as const
 const ROW_H = 14
 const H = 250
@@ -43,8 +43,8 @@ export function OutageTimeline({ run, hour, onHour }: { run: OptimizationRunResp
   const maxSoc = cap * battery.max_soc_fraction
 
   const summary =
-    `Outage timeline. Grid down ${formatHourSpans(outageHours)}. ` +
-    `Stored energy at the end of the day: optimized ${formatEnergy(opt[23])}, baseline ${formatEnergy(base[23])}. ` +
+    `Blackout timeline. Grid down ${formatHourSpans(outageHours)}. ` +
+    `Battery at the end of the day: ${formatEnergy(opt[23])} with GridWise, ${formatEnergy(base[23])} without. ` +
     `The hour-by-hour values are in the tables on this page.`
 
   return (
@@ -64,7 +64,7 @@ export function OutageTimeline({ run, hour, onHour }: { run: OptimizationRunResp
 
       {/* Stored energy */}
       <text x={L - 10} y={(socY(maxSoc) + socY(minSoc)) / 2 + 4} textAnchor="end" fontSize={11} fill={paint(LABEL)}>
-        Battery stored
+        Battery level
       </text>
       <text x={L - 10} y={socY(maxSoc) + 4} textAnchor="end" fontSize={10} fill={paint(LABEL)} className="tabular">
         {Math.round(maxSoc)} kWh

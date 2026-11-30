@@ -31,13 +31,13 @@ function TooltipBody({ row, mode }: { row: HourRow | undefined; mode: RibbonMode
   if (!row) return null
   const lines: Array<[string, string, string]> =
     mode === 'tariff'
-      ? [['Tariff', `${formatInr(row.tariffInrPerKwh, 2)}/kWh`, CHART_COLORS.tariff]]
-      : [['Grid carbon intensity', `${formatNumber(row.carbonKgPerKwh, 2)} kg/kWh`, CHART_COLORS.tariff]]
+      ? [['Price', `${formatInr(row.tariffInrPerKwh, 2)}/kWh`, CHART_COLORS.tariff]]
+      : [['Grid carbon per kWh', `${formatNumber(row.carbonKgPerKwh, 2)} kg/kWh`, CHART_COLORS.tariff]]
   return (
     <div className="rounded-control border border-line-strong bg-surface-700 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 font-medium text-fg tabular">
         {formatHourRange(row.hour)}
-        {!row.gridAvailable && <span className="ml-2 text-danger">Grid outage</span>}
+        {!row.gridAvailable && <span className="ml-2 text-danger">Blackout</span>}
       </p>
       {lines.map(([label, value, color]) => (
         <p key={label} className="flex items-center justify-between gap-4 text-fg-muted">
@@ -99,7 +99,7 @@ export function DayRibbonChart({ rows, mode, selectedHour, onSelectHour }: DayRi
           <Area
             type="step"
             dataKey="tariffInrPerKwh"
-            name="Tariff"
+            name="Price"
             stroke={CHART_COLORS.tariff}
             strokeWidth={1.5}
             fill={CHART_COLORS.tariff}
@@ -111,7 +111,7 @@ export function DayRibbonChart({ rows, mode, selectedHour, onSelectHour }: DayRi
           <Line
             type="monotone"
             dataKey="carbonKgPerKwh"
-            name="Grid carbon intensity"
+            name="Grid carbon per kWh"
             stroke={CHART_COLORS.tariff}
             strokeWidth={1.75}
             dot={false}

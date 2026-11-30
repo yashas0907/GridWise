@@ -20,7 +20,7 @@ describe('day story', () => {
     expect(night.body).toContain(formatPower(strongest.kw))
     expect(night.body).toContain(`${String(strongest.h).padStart(2, '0')}:00`)
     expect(night.body).toContain(`₹${A.scenario.tariff_inr_per_kwh[strongest.h].toFixed(2)}/kWh`)
-    if (A.scenario.tariff_inr_per_kwh[strongest.h] === Math.min(...A.scenario.tariff_inr_per_kwh)) expect(night.body).toContain('lowest of the day')
+    if (A.scenario.tariff_inr_per_kwh[strongest.h] === Math.min(...A.scenario.tariff_inr_per_kwh)) expect(night.body).toContain('cheapest of the day')
   })
 
   it('only says grid import "holds flat" when every discharging hour is at the peak', () => {
@@ -30,7 +30,7 @@ describe('day story', () => {
       const s = run.optimized_schedule
       const discharging = s.battery_discharge_kw.flatMap((kw, h) => (kw > 0.05 && h >= 12 ? [h] : []))
       const flat = discharging.length > 0 && discharging.every((h) => Math.abs(s.grid_import_kw[h] - run.optimized_metrics.peak_grid_demand_kw) < 0.01 || !run.scenario.grid.availability[h])
-      expect(evening.body.includes('holds flat'), id).toBe(flat)
+      expect(evening.body.includes('so the grid never goes above'), id).toBe(flat)
     }
   })
 

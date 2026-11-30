@@ -56,7 +56,7 @@ function consistent(run: OptimizationRunResponse): OptimizationRunResponse {
 
 describe('scope', () => {
   it('states that this is simulated scenario analytics, not history', () => {
-    expect(SCOPE_LABEL).toBe('Scenario analytics: five simulated 24-hour presets solved by the optimizer. Not historical or measured data.')
+    expect(SCOPE_LABEL).toBe('Five simulated days on an example campus, each planned by GridWise. Not real or historical data.')
   })
 })
 
@@ -128,19 +128,19 @@ describe('energy served and billed cost per kWh served', () => {
 
   it('lists the daily totals from backend fields, building energy from the schedule', () => {
     const totals = Object.fromEntries(energyTotals(outage).map((row) => [row.label, row]))
-    expect(totals['Building energy served']).toMatchObject({ optimized: 4450 })
-    expect(totals['EV energy delivered'].source).toBe('ev_energy_delivered_kwh')
+    expect(totals['Delivered to buildings']).toMatchObject({ optimized: 4450 })
+    expect(totals['Delivered to cars'].source).toBe('ev_energy_delivered_kwh')
     expect(Object.keys(totals)).toEqual([
-      'Grid energy imported', 'Solar energy used', 'Battery energy discharged', 'Battery energy charged', 'Building energy served', 'EV energy delivered',
+      'From the grid', 'Solar used', 'Given by the battery', 'Put into the battery', 'Delivered to buildings', 'Delivered to cars',
     ])
   })
 
   it('reports every resilience figure with the direction that counts as better', () => {
     const rows = Object.fromEntries(resilienceRows(outage).map((row) => [row.label, row]))
-    expect(rows['Critical load served']).toMatchObject({ baseline: outage.resilience.baseline.critical_load_served_percentage, direction: 'higher' })
-    expect(rows['Critical load reliability'].optimized).toBeCloseTo(100)
-    expect(rows['Flexible energy unserved']).toMatchObject({ baseline: 330, optimized: 350, direction: 'lower' })
-    expect(rows['Shortfall against end-of-day requirement']).toMatchObject({ baseline: 250, optimized: 0 })
+    expect(rows['Essential power kept on']).toMatchObject({ baseline: outage.resilience.baseline.critical_load_served_percentage, direction: 'higher' })
+    expect(rows['Hours with essentials fully on'].optimized).toBeCloseTo(100)
+    expect(rows['Flexible use paused']).toMatchObject({ baseline: 330, optimized: 350, direction: 'lower' })
+    expect(rows['Battery short of tomorrow’s need']).toMatchObject({ baseline: 250, optimized: 0 })
     expect(formatUnit(null, 'kWh')).toBe('—')
     expect(formatUnit(12.34, '%')).toBe('12.3%')
   })

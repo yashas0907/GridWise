@@ -37,7 +37,7 @@ function findAssumption(run: OptimizationRunResponse, name: string): Assumption 
   return run.assumptions.find((assumption) => assumption.name === name)
 }
 
-const pp = (value: number) => `${formatNumber(value, 1)} pp`
+const pp = (value: number) => `${formatNumber(value, 1)} pts`
 
 /**
  * How far below its end-of-day battery requirement each schedule finishes (kWh), from
@@ -64,12 +64,12 @@ export function billNote(run: OptimizationRunResponse): PerformanceKpi['note'] |
       tone: 'caution',
       text:
         b < o
-          ? `The baseline ends the day ${formatEnergy(baseline)} short of its battery requirement, so part of its lower bill is energy borrowed from the battery and not replaced.`
-          : `The baseline also ends the day ${formatEnergy(baseline)} short of its battery requirement.`,
+          ? `Without GridWise, the battery ends the day ${formatEnergy(baseline)} emptier than it must, so part of that lower bill is battery energy borrowed and not replaced.`
+          : `Without GridWise, the battery also ends the day ${formatEnergy(baseline)} emptier than it must.`,
     }
   }
   if (optimized > 0.05) {
-    return { tone: 'caution', text: `The optimized schedule ends the day ${formatEnergy(optimized)} short of its battery requirement.` }
+    return { tone: 'caution', text: `With GridWise, the battery ends the day ${formatEnergy(optimized)} emptier than it must.` }
   }
   return undefined
 }
@@ -92,21 +92,21 @@ export function performanceKpis(run: OptimizationRunResponse): PerformanceKpi[] 
   return [
     {
       key: 'bill',
-      label: 'Total billed cost',
+      label: 'Electricity bill',
       field: 'total_billed_cost_inr',
       value: finite(o.total_billed_cost_inr) ? formatInr(o.total_billed_cost_inr) : null,
       baseline: finite(b.total_billed_cost_inr) ? formatInr(b.total_billed_cost_inr) : null,
       comparison: i.total_billed_cost_inr,
       display: 'percent',
       assumption: demandCharge && {
-        title: `Includes a demand charge of ${formatInr(demandCharge.value, 0)} per kW of peak`,
+        title: `Includes a peak charge of ${formatInr(demandCharge.value, 0)} for every kW of the day’s peak grid use`,
         description: demandCharge.description,
       },
       note: billNote(run),
     },
     {
       key: 'peak',
-      label: 'Peak grid demand',
+      label: 'Peak grid use',
       field: 'peak_grid_demand_kw',
       value: finite(o.peak_grid_demand_kw) ? formatNumber(o.peak_grid_demand_kw, 1) : null,
       unit: 'kW',
@@ -124,13 +124,13 @@ export function performanceKpis(run: OptimizationRunResponse): PerformanceKpi[] 
       comparison: i.carbon_emissions_kg,
       display: 'percent',
       assumption: scenarioData && {
-        title: 'Uses the scenario’s hourly grid carbon intensity',
+        title: 'Uses how much carbon the grid emits in each hour of this scenario',
         description: scenarioData.description,
       },
     },
     {
       key: 'solarShare',
-      label: 'Solar share of supply',
+      label: 'Powered by solar',
       field: 'solar_share_of_consumption',
       value: shareO === null ? null : formatPercent(shareO),
       baseline: shareB === null ? null : formatPercent(shareB),
@@ -144,7 +144,7 @@ export function performanceKpis(run: OptimizationRunResponse): PerformanceKpi[] 
     },
     {
       key: 'cycles',
-      label: 'Battery cycles',
+      label: 'Battery use',
       field: 'battery_equivalent_full_cycles',
       value: finite(o.battery_equivalent_full_cycles) ? formatNumber(o.battery_equivalent_full_cycles, 2) : null,
       unit: 'full cycles',
@@ -156,10 +156,10 @@ export function performanceKpis(run: OptimizationRunResponse): PerformanceKpi[] 
         cyclesDelta === null
           ? undefined
           : Math.abs(cyclesDelta) < 0.005
-            ? 'Same as baseline'
-            : `${cyclesDelta > 0 ? '+' : '−'}${formatNumber(Math.abs(cyclesDelta), 2)} cycles, no verdict`,
+            ? 'Same as without GridWise'
+            : `${cyclesDelta > 0 ? '+' : '−'}${formatNumber(Math.abs(cyclesDelta), 2)} cycles (neither good nor bad)`,
       assumption: wear && {
-        title: `Cycling is costed at ${formatInr(wear.value, 0)} per kWh as battery wear`,
+        title: `Each kWh through the battery is costed at ${formatInr(wear.value, 0)} for wear and tear`,
         description: wear.description,
       },
     },

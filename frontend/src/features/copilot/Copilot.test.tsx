@@ -70,15 +70,15 @@ describe('Copilot workspace', () => {
     const fetchMock = backend()
     renderAt('/copilot')
     expect(await screen.findByRole('heading', { level: 1, name: 'Copilot' }, PAGE)).toBeTruthy()
-    expect(screen.getAllByText('Rule-based explanation engine · Not an AI model').length).toBeGreaterThan(0)
-    await screen.findByText('Preset: A - Normal campus day', {}, PAGE)
+    expect(screen.getAllByText('Answers by fixed rules · Not an AI chatbot').length).toBeGreaterThan(0)
+    await screen.findByText('Scenario: A - Normal campus day', {}, PAGE)
 
     const suggestions = screen.getByRole('complementary', { name: 'Suggested questions and evidence' })
     fireEvent.click(within(suggestions).getByRole('button', { name: 'Why did the bill change?' }))
 
     const conversation = screen.getByRole('list', { name: 'Conversation' })
     expect(within(conversation).getByRole('heading', { name: 'Why the bill decreased' })).toBeTruthy()
-    expect(within(conversation).getByText(/A - Normal campus day · optimized schedule/)).toBeTruthy()
+    expect(within(conversation).getByText(/A - Normal campus day · with GridWise/)).toBeTruthy()
     // The evidence names the backend fields, and the values are the backend's.
     expect(within(conversation).getAllByText('optimized_metrics.total_billed_cost_inr').length).toBeGreaterThan(0)
     expect(within(conversation).getAllByText('₹61,296').length).toBeGreaterThan(0)
@@ -92,7 +92,7 @@ describe('Copilot workspace', () => {
   it('declines a question about live data instead of answering it', async () => {
     backend()
     renderAt('/copilot?preset=evening_grid_failure')
-    await screen.findByText('Preset: B - Evening grid failure', {}, PAGE)
+    await screen.findByText('Scenario: B - Evening grid failure', {}, PAGE)
     fireEvent.change(screen.getByLabelText('Ask about this simulated day'), { target: { value: 'What is the live battery level right now?' } })
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
     const conversation = screen.getByRole('list', { name: 'Conversation' })
@@ -103,7 +103,7 @@ describe('Copilot workspace', () => {
   it('offers what-if changes as Studio links that never run by themselves', async () => {
     const fetchMock = backend()
     const router = renderAt('/copilot?preset=evening_grid_failure')
-    await screen.findByText('Preset: B - Evening grid failure', {}, PAGE)
+    await screen.findByText('Scenario: B - Evening grid failure', {}, PAGE)
     fireEvent.click(screen.getAllByRole('button', { name: 'What happens when battery capacity changes?' })[0])
     const link = screen.getByRole('link', { name: /try battery capacity .* in the Studio/ })
     expect(link.getAttribute('href')).toMatch(/^\/studio\?c=/)
@@ -111,7 +111,7 @@ describe('Copilot workspace', () => {
     fireEvent.click(link)
     expect(await screen.findByRole('heading', { level: 1, name: 'Optimization Studio' }, PAGE)).toBeTruthy()
     expect(router.state.location.pathname).toBe('/studio')
-    await screen.findByLabelText('Battery capacity', {}, PAGE)
+    await screen.findByLabelText('Battery size', {}, PAGE)
     expect(runBodies(fetchMock).length).toBe(before)
   })
 })
@@ -124,13 +124,13 @@ describe('Explain panel', () => {
     const dialog = await openPanel()
     expect(dialog.getAttribute('aria-modal')).toBe('true')
     expect(within(dialog).getByRole('heading', { name: 'Explain Digital Twin' })).toBeTruthy()
-    expect(within(dialog).getByText('Preset: B - Evening grid failure')).toBeTruthy()
-    expect(within(dialog).getByText('Baseline (rule-based)')).toBeTruthy()
-    expect(within(dialog).getByText('19:00–20:00, grid outage')).toBeTruthy()
+    expect(within(dialog).getByText('Scenario: B - Evening grid failure')).toBeTruthy()
+    expect(within(dialog).getByText('Without GridWise (simple rules)')).toBeTruthy()
+    expect(within(dialog).getByText('19:00–20:00, blackout')).toBeTruthy()
     expect(document.activeElement).toBe(within(dialog).getByLabelText('Ask about this simulated day'))
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'What happens during 19:00?' }))
-    expect(within(dialog).getByText('B - Evening grid failure · baseline schedule · 19:00–20:00')).toBeTruthy()
+    expect(within(dialog).getByText('B - Evening grid failure · without GridWise · 19:00–20:00')).toBeTruthy()
     expect(runBodies(fetchMock)).toEqual(['{"preset":"evening_grid_failure"}'])
 
     fireEvent.keyDown(dialog, { key: 'Escape' })
@@ -148,18 +148,18 @@ describe('Explain panel', () => {
 
     await act(() => router.navigate('/resilience?preset=evening_grid_failure&hour=20'))
     dialog = await openPanel()
-    expect(within(dialog).getByText('20:00–21:00, grid outage')).toBeTruthy()
+    expect(within(dialog).getByText('20:00–21:00, blackout')).toBeTruthy()
     const earlier = within(dialog).getByText(/Earlier context/)
     expect(earlier).toBeTruthy()
-    expect(within(dialog).getByText('B - Evening grid failure · optimized schedule · 18:00–19:00')).toBeTruthy()
+    expect(within(dialog).getByText('B - Evening grid failure · with GridWise · 18:00–19:00')).toBeTruthy()
   })
 
   it('is not available for an unsubmitted Studio draft, and explains the submitted run', async () => {
     const fetchMock = backend()
     renderAt('/studio')
-    await screen.findByLabelText('Battery capacity', {}, PAGE)
+    await screen.findByLabelText('Battery size', {}, PAGE)
     expect(explainButton().hasAttribute('disabled')).toBe(true)
-    const capacity = screen.getByLabelText('Battery capacity')
+    const capacity = screen.getByLabelText('Battery size')
     fireEvent.change(capacity, { target: { value: '1200' } })
     fireEvent.keyDown(capacity, { key: 'Enter' })
     // Still a draft: nothing to explain, nothing sent.
@@ -168,7 +168,7 @@ describe('Explain panel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Run optimization' }))
     const dialog = await openPanel()
-    expect(within(dialog).getByText(/Custom scenario on A - Normal campus day, submitted in the Studio/)).toBeTruthy()
+    expect(within(dialog).getByText(/Custom scenario on A - Normal campus day, run in the Studio/)).toBeTruthy()
     const before = runBodies(fetchMock).length
     fireEvent.click(within(dialog).getByRole('button', { name: 'Summarize the current scenario in simple language.' }))
     expect(within(dialog).getAllByText(/\(Studio run\)/).length).toBeGreaterThan(0)

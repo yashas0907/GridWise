@@ -22,15 +22,10 @@ const SOURCES = [
 
 function Intro({ target, onAsk }: { target: CopilotTarget | null; onAsk: (q: string) => void }) {
   return (
-    <Panel title="Ask about the selected results" description="Each answer is assembled by fixed rules from the backend's results. Every number in it is listed with the field it came from.">
-      <ul className="space-y-1.5 text-sm text-fg-muted">
-        <li>Answers separate simulation facts, how values are calculated, simulated operator considerations, and what the data cannot tell.</li>
-        <li>The solver reports no reasons for its decisions, so answers describe conditions such as tariffs, limits and outages, never motives.</li>
-        <li>Questions outside the simulation (live data, buildings, devices, forecasts) are declined, not guessed.</li>
-      </ul>
+    <Panel title="Ask GridWise why" description="Answers are built from this scenario’s own numbers, and every number shows where it came from.">
       {target && (
-        <div className="mt-4">
-          <p className="mb-2 text-xs text-fg-subtle">Start with one of these:</p>
+        <div>
+          <p className="mb-2 text-sm text-fg-muted">Tap a question to start:</p>
           <QuestionButtons
             questions={['Summarize the current scenario in simple language.', topicGroups(target)[0].questions[0], 'Why did the bill change?']}
             onAsk={onAsk}
@@ -47,6 +42,8 @@ export function CopilotPage() {
   const scenario = useScenarioParams(presets.data)
   const { studioRun, answers, ask } = useCopilot()
   const [inspectedId, setInspectedId] = useState<string | null>(null)
+  // The evidence pane is opt-in: each answer already has its working one click away.
+  const [evidenceOpen, setEvidenceOpen] = useState(false)
   const nav = NAV_ITEMS.find((item) => item.path === '/copilot')
 
   const wantsStudio = params.get('source') === 'studio'
@@ -96,23 +93,23 @@ export function CopilotPage() {
       />
 
       <div className="space-y-5">
-        <Panel title="What is being explained" description="New answers use this selection. Earlier answers keep the selection they were asked about.">
+        <Panel title="What you’re asking about" description="New answers use this choice. Earlier answers keep the choice they were asked about.">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="min-w-0 space-y-4">
               {studioRun ? (
                 <SegmentedControl label="Results to explain" options={SOURCES} value={fromStudio ? 'studio' : 'preset'} onChange={setSource} />
               ) : (
                 <p className="text-xs text-fg-subtle">
-                  To explain a custom scenario, submit it with Run optimization in the{' '}
+                  To ask about your own scenario, run it first in the{' '}
                   <Link to="/studio" className="text-accent underline underline-offset-2">
                     Optimization Studio
                   </Link>
-                  . Drafts that have not been run are never explained.
+                  .
                 </p>
               )}
               {wantsStudio && !studioRun && (
                 <p role="note" className="text-xs text-warning">
-                  No Studio run in this session yet, so a preset is shown instead.
+                  No Studio run yet, so a built-in scenario is shown instead.
                 </p>
               )}
               {!fromStudio &&
@@ -123,12 +120,12 @@ export function CopilotPage() {
                 ) : scenario.presetId ? (
                   <PresetSelect presets={presets.data} value={scenario.presetId} onChange={scenario.selectPreset} />
                 ) : (
-                  <EmptyState title="No scenarios available" description="The backend returned no presets." />
+                  <EmptyState title="No scenarios available" description="The server sent no scenarios." />
                 ))}
               <div className="flex flex-wrap items-center gap-3">
                 <SegmentedControl label="Schedule explained" options={SCHEDULE_VIEWS} value={view} onChange={scenario.setView} />
               </div>
-              <HourScrubber hour={hour} onChange={scenario.setHour} markedHours={marked} markedLabel="Grid outage" label="Hour explained" />
+              <HourScrubber hour={hour} onChange={scenario.setHour} markedHours={marked} markedLabel="Blackout" label="Hour explained" />
             </div>
             <div className="min-w-0 rounded-panel border border-line bg-ink-950/40 p-4">
               {target ? (
@@ -153,11 +150,15 @@ export function CopilotPage() {
               intro={<Intro target={target} onAsk={askNow} />}
               inspectedId={inspected?.id ?? null}
               onInspect={setInspectedId}
+              onShowEvidence={(id) => {
+                setInspectedId(id)
+                setEvidenceOpen(true)
+              }}
             />
           </section>
 
           <aside className="min-w-0 space-y-5" aria-label="Suggested questions and evidence">
-            <Panel title="Suggested questions" description="Grouped by topic, for the selection above.">
+            <Panel title="Suggested questions" description="Tap one to ask it.">
               {target ? (
                 <div className="space-y-4">
                   {topicGroups(target).map((group) => (
@@ -172,25 +173,28 @@ export function CopilotPage() {
               )}
             </Panel>
 
+            {evidenceOpen && inspected && (
             <Panel
               className="hidden xl:block"
               title="Evidence"
+              actions={
+                <button type="button" onClick={() => setEvidenceOpen(false)} className="text-xs font-medium text-fg-muted hover:text-fg">
+                  Hide
+                </button>
+              }
               description={
                 inspected ? (
                   <>
                     For: <Segments segments={inspected.title} />
                   </>
                 ) : (
-                  'The values behind an answer, with the backend field each one comes from.'
+                  'The numbers behind an answer, and where each one comes from.'
                 )
               }
             >
-              {inspected ? (
-                <EvidenceList evidence={inspected.evidence} />
-              ) : (
-                <p className="text-xs text-fg-subtle">Ask a question to see its evidence here.</p>
-              )}
+              <EvidenceList evidence={inspected.evidence} />
             </Panel>
+            )}
           </aside>
         </div>
       </div>

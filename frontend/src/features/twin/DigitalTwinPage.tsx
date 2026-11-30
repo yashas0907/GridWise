@@ -8,6 +8,7 @@ import { PageHeader } from '../../app/PageHeader'
 import {
   EmptyState,
   ErrorPanel,
+  MoreDetails,
   Panel,
   SegmentedControl,
   Skeleton,
@@ -122,13 +123,13 @@ function Twin({
           <div className="relative min-w-0">
             <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
               <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold text-fg">Campus energy flows</h2>
+                <h2 className="text-[15px] font-semibold text-fg">The campus, hour by hour</h2>
                 <p className="mt-1 max-w-md text-sm text-fg-muted">
-                  The {view} schedule, hour by hour, simulated. Select any equipment to inspect it; the timeline under the campus changes the hour.
+                  Shown {view === 'optimized' ? 'with' : 'without'} GridWise (simulated). Click anything to see what it is doing; use the timeline to change the hour.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {!data.gridAvailable && <StatusPill tone="critical">Grid outage this hour</StatusPill>}
+                {!data.gridAvailable && <StatusPill tone="critical">Blackout this hour</StatusPill>}
                 {canDraw3d && <SegmentedControl label="View" options={VIEWS} value={mode} onChange={setMode} />}
                 {mode === 'map' && <SegmentedControl label="Camera" options={CAMERA} value={camera} onChange={setCamera} />}
               </div>
@@ -153,9 +154,6 @@ function Twin({
                 onRestart={playback.restart}
                 onSpeed={playback.setSpeed}
               />
-              <p className="mt-2 text-xs text-fg-subtle">
-                The selected hour is shared: the Command Center, Resilience Center and Copilot open on the same hour of the same scenario.
-              </p>
             </div>
             <div className="px-5 py-4">
               <TwinLegend maxKw={maxKw} mode={mode} />
@@ -163,9 +161,9 @@ function Twin({
           </div>
           <aside aria-label="Equipment inspector" className="grid min-w-0 grid-cols-1 gap-x-8 border-t border-line bg-surface-900/70 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] 2xl:block 2xl:border-l 2xl:border-t-0">
             <div className="min-w-0">
-              <p className="text-[13px] font-medium text-fg-subtle">Inspector, {formatHourRange(hour)}</p>
+              <p className="text-[13px] font-medium text-fg-subtle">Close-up, {formatHourRange(hour)}</p>
               <h2 className="mt-1.5 text-lg font-semibold text-fg">{NODE_TITLES[node]}</h2>
-              <p className="mt-1 text-xs text-fg-subtle">This hour in both schedules; the highlighted column is the schedule on the map.</p>
+              <p className="mt-1 text-xs text-fg-subtle">This hour with and without GridWise; the highlighted column is what the map shows.</p>
               <div className="mt-4">
                 <NodeDetails run={run} hour={hour} view={view} node={node} />
               </div>
@@ -175,12 +173,13 @@ function Twin({
         </div>
       </section>
 
+      <MoreDetails title="More details" hint="This hour in numbers, the whole day as a table, and how to read the picture.">
       <TwinStatusStrip data={data} live={!playback.playing} />
 
-      <Panel title="Hourly data" description="Every value the twin draws, as a table. Select an hour to show it on the map.">
+      <Panel title="Hourly data" description="Every number behind the picture, as a table. Click an hour to show it on the map.">
         <details className="group" id={tableId}>
           <summary className="cursor-pointer select-none text-sm font-medium text-accent hover:underline">
-            Show the {view} schedule as a table
+            Show the day {view === 'optimized' ? 'with' : 'without'} GridWise as a table
           </summary>
           <div className="mt-3">
             <TwinDataTable run={run} view={view} hour={hour} onSelectHour={setHour} />
@@ -188,22 +187,23 @@ function Twin({
         </details>
       </Panel>
 
-      <Panel title="How to read the twin">
+      <Panel title="How to read this page">
         <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-fg-muted">
           <li>
-            Every number is an hourly value from the backend's {view === 'optimized' ? 'optimized' : 'baseline'} schedule (power in kW,
-            which is also kWh over the hour). Playback only changes which hour is shown; nothing is interpolated.
+            Every number is a real value from the {view === 'optimized' ? 'GridWise plan' : 'no-GridWise run'}, one per hour. Power is in kW;
+            over one hour, a kW is a kWh of energy.
           </li>
           <li>
-            The campus bus is a balance point: supply (grid, solar, battery discharge) equals use (served load, EV charging, battery
-            charging) every hour. The optimizer does not decide which source feeds which building, so the twin does not draw that.
+            Every hour, the power coming in (grid, solar, battery) equals the power going out (buildings, cars, battery filling). The
+            plan tracks totals, not which source feeds which building.
           </li>
           <li>
-            The optimizer is given the outage in advance (perfect foresight); the baseline only reacts when it happens.
+            GridWise is told about a blackout in advance; without GridWise, the campus only reacts once it happens.
           </li>
-          <li>This is a simulation on synthetic data. GridWise is not connected to campus equipment and controls nothing.</li>
+          <li>This is a simulation of an example campus. GridWise isn’t connected to real equipment.</li>
         </ul>
       </Panel>
+      </MoreDetails>
     </>
   )
 }
@@ -232,7 +232,7 @@ export function DigitalTwinPage() {
         ) : presets.isError ? (
           <ErrorPanel error={presets.error} onRetry={() => void presets.refetch()} />
         ) : presets.data.length === 0 || !presetId ? (
-          <EmptyState title="No scenarios available" description="The backend returned no presets." />
+          <EmptyState title="No scenarios available" description="The server sent no scenarios." />
         ) : (
           <Panel>
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

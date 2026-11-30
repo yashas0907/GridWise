@@ -9,6 +9,8 @@ import { workspaceLinks } from './links'
 
 const empty = (): Draft => ({ status: 'answered', title: [], summary: [], facts: [], math: [], considerations: [], unavailable: [], links: [], followUps: [] })
 const other = (v: string) => (v === 'optimized' ? 'baseline' : 'optimized')
+/** How the interface names each schedule: the GridWise plan, or the run without GridWise. */
+const planName = (v: string) => (v === 'optimized' ? 'GridWise plan' : 'no-GridWise run')
 
 // ---------------------------------------------------------------------------------------
 // What GridWise is
@@ -19,10 +21,10 @@ export function about({ context, E }: BuildInput): Draft {
   const peak = E.field('improvement.peak_grid_demand_kw.improvement_percent', 'Peak grid demand improvement, optimized against baseline', '%')
   const bill = E.field('improvement.total_billed_cost_inr.improvement_percent', 'Billed cost improvement, optimized against baseline', '%')
   d.title = seg`What GridWise does`
-  d.summary = seg`GridWise plans a full simulated day of campus energy: how much to import from the grid, how to use solar, when to charge and discharge the battery, and when to charge the EV fleet. A mathematical optimizer makes the plan; a simple rule-based baseline shows what would happen without it.`
+  d.summary = seg`GridWise plans a full simulated day of campus energy: how much to import from the grid, how to use solar, when to charge and discharge the battery, and when to charge the EV fleet. A mathematical optimizer makes the plan; a simple rule-based without GridWise shows what would happen without it.`
   d.facts.push(
-    seg`For the scenario on screen, the optimized plan improves peak grid demand by ${peak} and the bill by ${bill} against the baseline (a negative value means it got worse).`,
-    seg`When the grid fails, the optimizer protects critical load first, then flexible load and EV charging, then cost.`,
+    seg`For the scenario on screen, the GridWise plan improves peak grid demand by ${peak} and the bill by ${bill} against the no-GridWise run (a negative value means it got worse).`,
+    seg`When the grid fails, the optimizer protects essential load first, then flexible load and EV charging, then cost.`,
     seg`Everything is a simulation on synthetic campus data. GridWise is not connected to any real equipment.`,
   )
   d.links = [
@@ -78,24 +80,24 @@ export function glossary({ run, context, E, parsed }: BuildInput): Draft {
       const rate = E.field('scenario.billing.demand_charge_inr_per_kw', 'Demand charge rate', 'INR/kW')
       const peak = E.field(`${v}_metrics.peak_grid_demand_kw`, `Peak grid import, ${v}`, 'kW')
       const charge = E.field(`${v}_metrics.demand_charge_inr`, `Demand charge, ${v}`, 'INR')
-      d.title = seg`Demand charge`
-      d.summary = seg`A demand charge bills the single highest hour of grid import, not the total energy. Lowering the peak lowers it, even if total energy stays the same.`
+      d.title = seg`Peak charge`
+      d.summary = seg`A peak charge bills the single highest hour of grid import, not the total energy. Lowering the peak lowers it, even if total energy stays the same.`
       d.math.push(seg`In this scenario: rate ${rate} × peak ${peak}; the backend reports ${charge}.`)
       break
     }
     case 'peak': {
       const peak = E.field(`${v}_metrics.peak_grid_demand_kw`, `Peak grid import, ${v}`, 'kW')
       d.title = seg`Peak grid demand`
-      d.summary = seg`Peak grid demand is the highest grid import in any hour of the day. It sets the demand charge and the strain on the grid connection.`
-      line(seg`The ${v} schedule’s peak is ${peak}.`)
+      d.summary = seg`Peak grid demand is the highest grid import in any hour of the day. It sets the peak charge and the strain on the grid connection.`
+      line(seg`The ${planName(v)}’s peak is ${peak}.`)
       break
     }
     case 'tariff': {
       const hour = E.hour()
       const price = E.field(`scenario.tariff_inr_per_kwh[${context.hour}]`, 'Tariff at the selected hour', 'INR/kWh')
       d.title = seg`Tariff`
-      d.summary = seg`The tariff is the price of each kWh imported from the grid. It changes by hour in these scenarios, so importing in cheap hours and using the battery in expensive ones lowers the energy charge.`
-      line(seg`At ${hour} the tariff is ${price}.`)
+      d.summary = seg`The price is the price of each kWh imported from the grid. It changes by hour in these scenarios, so importing in cheap hours and using the battery in expensive ones lowers the energy charge.`
+      line(seg`At ${hour} the price is ${price}.`)
       break
     }
     case 'soc': {
@@ -111,7 +113,7 @@ export function glossary({ run, context, E, parsed }: BuildInput): Draft {
       const curt = E.field(`${v}_metrics.solar_curtailed_kwh`, `Solar curtailed, ${v}`, 'kWh')
       d.title = seg`Solar curtailment`
       d.summary = seg`Curtailment is solar energy the panels could produce but the campus does not use, because demand and the battery cannot absorb it and the model has no grid export.`
-      line(seg`The ${v} schedule curtails ${curt} over the day.`)
+      line(seg`The ${planName(v)} curtails ${curt} over the day.`)
       break
     }
     case 'critical':
@@ -120,35 +122,35 @@ export function glossary({ run, context, E, parsed }: BuildInput): Draft {
     case 'unserved': {
       const crit = E.field(`resilience.${v}.critical_load_served_percentage`, `Critical load served, ${v}`, '%')
       const flex = E.field(`resilience.${v}.flexible_load_served_percentage`, `Flexible load served, ${v}`, '%')
-      d.title = term === 'shedding' ? seg`Load shedding` : term === 'unserved' ? seg`Unserved energy` : term === 'critical' ? seg`Critical load` : seg`Flexible load`
-      d.summary = seg`Campus demand is split into critical load, which must keep running (for example safety systems), and flexible load, which can be left unserved when supply runs short. Leaving load unserved is called load shedding; the energy not delivered is unserved energy.`
-      line(seg`In the ${v} schedule, ${crit} of critical load and ${flex} of flexible load is served.`)
+      d.title = term === 'shedding' ? seg`Pausing power` : term === 'unserved' ? seg`Unserved energy` : term === 'critical' ? seg`Essential load` : seg`Flexible load`
+      d.summary = seg`Campus demand is split into essential load, which must keep running (for example safety systems), and flexible load, which can be left not supplied when supply runs short. Leaving load not supplied is called pausing power; the energy not delivered is not supplied energy.`
+      line(seg`In the ${planName(v)}, ${crit} of essential load and ${flex} of flexible load is served.`)
       d.unavailable.push(seg`GridWise does not know which buildings or devices make up each share: demand is a campus total.`)
       break
     }
     case 'baseline':
-      d.title = seg`Baseline`
-      d.summary = seg`The baseline is a simple rule-based schedule: it reacts hour by hour (charge from surplus solar, discharge when short) without planning ahead. It is the reference the optimized plan is compared with.`
+      d.title = seg`Without GridWise`
+      d.summary = seg`Without GridWise, the campus runs on simple fixed rules: it reacts hour by hour (charge from surplus solar, discharge when short) without planning ahead. It is the reference the optimized plan is compared with.`
       break
     case 'optimizer': {
       const stages = E.field('solver.priority_stages.length', 'Priority stages solved', 'count')
       d.title = seg`The optimizer`
       d.summary = seg`GridWise uses a mixed-integer linear program solved with HiGHS through SciPy. It plans all hours of the day at once, under physical limits for the grid, the battery, solar and the EV fleet.`
-      line(seg`In resilience scenarios it solves in priority order: critical load first, then flexible load and EV charging, then the end-of-day battery, then cost. This run solved ${stages}.`)
+      line(seg`In resilience scenarios it solves in priority order: essential load first, then flexible load and EV charging, then the end-of-day battery, then cost. This run solved ${stages}.`)
       break
     }
     case 'carbon': {
       const kg = E.field(`${v}_metrics.carbon_emissions_kg`, `Carbon emissions, ${v}`, 'kg')
       d.title = seg`Carbon intensity and emissions`
       d.summary = seg`Carbon intensity is how much CO₂e each kWh from the grid carries, which changes by hour. Emissions are grid import multiplied by that intensity, hour by hour. Solar and the battery add none directly, but battery losses must be replaced from somewhere.`
-      line(seg`The ${v} schedule emits ${kg} over the day.`)
+      line(seg`The ${planName(v)} emits ${kg} over the day.`)
       break
     }
     case 'outage': {
       const crit = E.field(`resilience.${v}.critical_load_served_percentage`, `Critical load served, ${v}`, '%')
       d.title = seg`Grid outage`
-      d.summary = seg`During a grid outage the campus cannot import at all, so only solar and the battery supply it. The optimizer charges the battery ahead of time and serves critical load first.`
-      line(seg`In this scenario the ${v} schedule serves ${crit} of critical load.`)
+      d.summary = seg`During a grid outage the campus cannot import at all, so only solar and the battery supply it. The optimizer charges the battery ahead of time and serves essential load first.`
+      line(seg`In this scenario the ${planName(v)} serves ${crit} of essential load.`)
       d.links = [{ label: 'Watch the outage in the Resilience Center', to: '/resilience' }]
       break
     }
@@ -156,7 +158,7 @@ export function glossary({ run, context, E, parsed }: BuildInput): Draft {
       const cycles = E.field(`${v}_metrics.battery_equivalent_full_cycles`, `Equivalent full cycles, ${v}`, 'weight')
       d.title = seg`Equivalent full cycles`
       d.summary = seg`Equivalent full cycles count battery use: the energy discharged divided by the battery’s capacity. More cycles mean more wear, which the model prices as a cost.`
-      line(seg`The ${v} schedule uses ${cycles} cycles.`)
+      line(seg`The ${planName(v)} uses ${cycles} cycles.`)
       break
     }
     case 'ev_window': {
@@ -175,7 +177,7 @@ export function glossary({ run, context, E, parsed }: BuildInput): Draft {
       break
   }
   if (d.links.length === 0) d.links = workspaceLinks(context)
-  d.followUps.push('Summarize the current scenario in simple language.', `How does the ${other(v)} schedule compare?`)
+  d.followUps.push('Summarize the current scenario in simple language.', `How does the ${planName(other(v))} compare?`)
   void run
   return d
 }
@@ -261,8 +263,8 @@ export function limits({ run, context, E }: BuildInput): Draft {
   d.title = seg`What these results can and cannot tell you`
   d.summary = seg`GridWise simulates one day on synthetic campus data and optimizes it. It is a planning and explanation tool: it controls no equipment.`
   d.facts.push(
-    seg`All demand, solar, tariff and carbon values are synthetic scenario data, not measurements.`,
-    seg`Every optimized schedule is checked independently against the physics (energy balance, battery limits, grid limit) before it is shown.`,
+    seg`All demand, solar, price and carbon values are synthetic scenario data, not measurements.`,
+    seg`Every GridWise plan is checked independently against the physics (energy balance, battery limits, grid limit) before it is shown.`,
   )
   // The backend's own assumption records, quoted as evidence. Ones that only restate the
   // simulation disclaimer are left to the sentences above.
@@ -302,11 +304,11 @@ export function solar({ context, E }: BuildInput): Draft {
   const hour = E.hour()
   const usedHour = E.field(`${s}.solar_used_kw[${h}]`, 'Solar used at the selected hour', 'kW')
   const curtHour = E.field(`${s}.solar_curtailed_kw[${h}]`, 'Solar curtailed at the selected hour', 'kW')
-  d.title = seg`Solar in the ${v} schedule`
-  d.summary = seg`Of ${available} of solar available over the day, the ${v} schedule uses ${used} and curtails ${curtailed}. Solar covers ${share} of what the campus consumes.`
-  d.facts.push(seg`At ${hour}, solar supplies ${usedHour} and ${curtHour} is curtailed.`)
-  d.math.push(seg`Solar used + solar curtailed = solar available, every hour (the backend checks this balance).`)
-  d.unavailable.push(seg`The model has no grid export, so surplus solar that the campus and the battery cannot absorb is curtailed.`)
+  d.title = seg`Solar in the ${planName(v)}`
+  d.summary = seg`Of ${available} of solar available over the day, the ${planName(v)} uses ${used} and wastes ${curtailed}. Solar covers ${share} of what the campus consumes.`
+  d.facts.push(seg`At ${hour}, solar supplies ${usedHour} and ${curtHour} is wasted.`)
+  d.math.push(seg`Solar used + solar wasted = solar available, every hour (the backend checks this balance).`)
+  d.unavailable.push(seg`The model has no grid export, so surplus solar that the campus and the battery cannot absorb is wasted.`)
   d.links = workspaceLinks(context, 'energy')
   d.followUps.push('Why did the battery charge or discharge at this hour?', 'What is solar curtailment?')
   return d

@@ -123,7 +123,7 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
           <p className="cine-lede" data-s1-lede>
             {/* The opening animates this inner span; the scroll timeline animates the paragraph. */}
             <span className="block" data-s1-lede-in>
-              GridWise plans every hour of a campus’s energy with a mathematical optimizer. Scroll to watch one simulated day, or{' '}
+              GridWise decides, hour by hour, when a campus should use solar, its battery or the grid, to cut the bill and keep the lights on in a blackout. Scroll to watch one simulated day, or{' '}
               <a href="#platform" className="cine-link">go straight to the platform</a>.
             </span>
           </p>
@@ -136,10 +136,10 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
         {/* 2. The energy problem: one figure at a time in the left column, the asset on the right. */}
         {(
           [
-            ['demand', 'cine-accent-white', 'Campus demand peaks at', formatNumber(n.demandPeakKw, 0), 'kW', `at ${formatHourRange(n.demandPeakHour)}: buildings and EV charging together.`],
-            ['solar', 'cine-accent-sun', 'Solar delivers up to', formatNumber(n.solarPeakKw, 0), 'kW', `${formatNumber(n.solarDayKwh, 0)} kWh over the day, all around midday, hours before the evening peak.`],
-            ['grid', 'cine-accent-grid', 'Under simple rules the grid peaks at', formatNumber(n.baselinePeakKw, 0), 'kW', 'and every kilowatt of that peak is billed as a demand charge.'],
-            ['battery', 'cine-accent-violet', 'A battery holds', formatNumber(n.batteryKwh, 0), 'kWh', `and delivers up to ${formatNumber(n.batteryKw, 0)} kW. The question is when to charge it, and when to use it.`],
+            ['demand', 'cine-accent-white', 'Campus demand peaks at', formatNumber(n.demandPeakKw, 0), 'kW', `at ${formatHourRange(n.demandPeakHour)}, when buildings and electric cars all draw power.`],
+            ['solar', 'cine-accent-sun', 'Solar delivers up to', formatNumber(n.solarPeakKw, 0), 'kW', `${formatNumber(n.solarDayKwh, 0)} kWh over the day, but mostly at midday, hours before the evening rush.`],
+            ['grid', 'cine-accent-grid', 'Without planning, the grid peaks at', formatNumber(n.baselinePeakKw, 0), 'kW', 'and the bill charges extra for every kilowatt of that peak.'],
+            ['battery', 'cine-accent-violet', 'A battery holds', formatNumber(n.batteryKwh, 0), 'kWh', `and gives up to ${formatNumber(n.batteryKw, 0)} kW. The trick is knowing when to fill it, and when to use it.`],
           ] as const
         ).map(([key, accent, label, value, unit, note]) => (
           <div key={key} className={`cine-layer zone-left cine-stat ${accent}`} data-s2={key}>
@@ -160,8 +160,8 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
           </h2>
         </div>
         <div className="cine-layer zone-left cine-panel cine-compare" data-s3-panel>
-          <figure className="m-0" aria-label="Grid import over the day, simple rules and the GridWise plan, preset A">
-            <figcaption className="cine-label">Grid import over the day</figcaption>
+          <figure className="m-0" aria-label="Power taken from the grid over the day, without and with GridWise, scenario A">
+            <figcaption className="cine-label">Power taken from the grid over the day</figcaption>
             <svg viewBox="0 0 600 190" className="mt-2 block w-full">
               {[0, 0.5, 1].map((f) => (
                 <line key={f} x1={0} x2={600} y1={5 + 180 * f} y2={5 + 180 * f} stroke="rgb(245 237 227 / 0.08)" />
@@ -170,13 +170,13 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
               <path d={curves.optimized} transform="translate(0 5)" fill="none" stroke="var(--color-volt)" strokeWidth={3.2} strokeDasharray="1" pathLength={1} data-curve="optimized" />
             </svg>
             <div className="mt-2 flex gap-5 text-[13px] text-fg-muted">
-              <span><span className="cine-swatch bg-energy-flexible" />Simple rules</span>
-              <span><span className="cine-swatch bg-volt" />GridWise plan</span>
+              <span><span className="cine-swatch bg-energy-flexible" />Without GridWise</span>
+              <span><span className="cine-swatch bg-volt" />With GridWise</span>
             </div>
           </figure>
           <dl className="cine-compare-grid">
             {[
-              ['Peak grid demand', signed(n.peakChangePct), n.peakChangePct <= 0],
+              ['Peak grid use', signed(n.peakChangePct), n.peakChangePct <= 0],
               ['Total bill', signed(n.billChangePct), n.billChangePct <= 0],
               ['Carbon', signed(n.carbonChangePct), n.carbonChangePct <= 0],
             ].map(([label, value, good]) => (
@@ -186,12 +186,12 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
               </div>
             ))}
           </dl>
-          <p className="cine-note">The same simulated day. Carbon can rise slightly: battery losses are made up from the grid.</p>
+          <p className="cine-note">Same simulated day. Carbon can rise a little: a battery loses some energy, and the grid makes it up.</p>
         </div>
         <p className="cine-layer cine-badge" data-s3-badge aria-hidden>
-          <span data-badge="baseline">Simple rules</span>
+          <span data-badge="baseline">Without GridWise</span>
           <span className="cine-badge-arrow">→</span>
-          <span data-badge="optimized">GridWise plan</span>
+          <span data-badge="optimized">With GridWise</span>
         </p>
 
         {/* 4. Resilience: the failure centred and loud, then the facts in the right column. */}
@@ -200,14 +200,14 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
         </h2>
         <div className="cine-layer zone-right cine-panel cine-hold" data-s4-hold>
           <p className="cine-display cine-hold-title">
-            <Words text="Critical load" className="block" />
-            <Words text="stays on." className="block cine-brand" />
+            <Words text="Essential buildings" className="block" />
+            <Words text="stay on." className="block cine-brand" />
           </p>
           <dl className="cine-hold-grid">
             <div>
-              <dt className="cine-label">Critical load served</dt>
+              <dt className="cine-label">Essential power kept on</dt>
               <dd className="cine-display cine-mid cine-good">{formatPercent(n.criticalServed.optimized, 1)}</dd>
-              <dd className="cine-note">simple rules: {formatPercent(n.criticalServed.baseline, 1)}</dd>
+              <dd className="cine-note">without GridWise: {formatPercent(n.criticalServed.baseline, 1)}</dd>
             </div>
             <div>
               <dt className="cine-label">From the battery</dt>
@@ -215,11 +215,11 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
                 {formatNumber(n.batteryDuringOutageKwh, 0)}
                 <span className="cine-unit">kWh</span>
               </dd>
-              <dd className="cine-note">during the outage</dd>
+              <dd className="cine-note">during the blackout</dd>
             </div>
           </dl>
           <p className="cine-note">
-            Preset C: no grid {outageSpan}. To protect critical load, flexible load is shed: {formatPercent(n.flexibleServed.optimized, 0)} of it is served.
+            Scenario C: no grid {outageSpan}. To keep labs, servers and safety systems running, less urgent use is paused: {formatPercent(n.flexibleServed.optimized, 0)} of it still runs.
           </p>
         </div>
 
@@ -230,7 +230,7 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
           </h2>
           <dl className="cine-results-grid">
             <div>
-              <dt className="cine-label">Peak grid demand</dt>
+              <dt className="cine-label">Peak grid use</dt>
               <dd className="cine-display cine-mid">{formatNumber(n.optimizedPeakKw, 0)}<span className="cine-unit">kW</span></dd>
               <dd className="cine-note"><span className="cine-good">{signed(n.peakChangePct)}</span> from {formatNumber(n.baselinePeakKw, 0)} kW</dd>
             </div>
@@ -240,17 +240,17 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
               <dd className="cine-note"><span className="cine-good">{signed(n.billChangePct)}</span> from {formatInr(n.billBaseline)}</dd>
             </div>
             <div>
-              <dt className="cine-label">Critical load, {n.outageHours.length} h without grid</dt>
+              <dt className="cine-label">Essential power, {n.outageHours.length} h blackout</dt>
               <dd className="cine-display cine-mid">{formatPercent(n.criticalServed.optimized, 1)}</dd>
               <dd className="cine-note">from {formatPercent(n.criticalServed.baseline, 1)}</dd>
             </div>
             <div>
               <dt className="cine-label">Trade-offs</dt>
               <dd className="cine-display cine-mid cine-tradeoff">{signed(n.carbonChangePct)}</dd>
-              <dd className="cine-note">carbon on the normal day; flexible load served in the outage {formatPercent(n.flexibleServed.optimized, 0)}</dd>
+              <dd className="cine-note">carbon on a normal day; {formatPercent(n.flexibleServed.optimized, 0)} of less urgent use kept running in the blackout</dd>
             </div>
           </dl>
-          <p className="cine-note cine-disclaimer">Two simulated scenarios on synthetic campus data, solved by a MILP optimizer. No live telemetry; GridWise controls no equipment.</p>
+          <p className="cine-note cine-disclaimer">Two simulated scenarios on an example campus, planned by GridWise’s optimizer. Not live data; GridWise doesn’t control real equipment.</p>
         </div>
 
         {/* Orientation: the chapter and the moment the campus is showing. */}
@@ -268,7 +268,7 @@ export function CinematicLanding({ day, outage, calm = false }: { day: Optimizat
             {!data.gridAvailable && ' · grid down'}
           </span>
           <span>
-            {stage.run === 'day' ? 'Preset A' : 'Preset C'} · {stage.view === 'optimized' ? 'GridWise plan' : 'simple rules'} · simulated
+            {stage.run === 'day' ? 'Scenario A' : 'Scenario C'} · {stage.view === 'optimized' ? 'with GridWise' : 'without GridWise'} · simulated
           </span>
         </p>
       </div>

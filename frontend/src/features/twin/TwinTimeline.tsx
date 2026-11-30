@@ -21,10 +21,10 @@ interface TwinTimelineProps {
 }
 
 function markerLabel(m: DayMarker): string {
-  const parts = [m.outage ? 'grid outage' : 'grid available']
-  if (m.criticalUnservedKw !== null && m.criticalUnservedKw > FLOW_EPSILON_KW) parts.push(`${formatPower(m.criticalUnservedKw)} critical unserved`)
-  if (m.flexibleUnservedKw !== null && m.flexibleUnservedKw > FLOW_EPSILON_KW) parts.push(`${formatPower(m.flexibleUnservedKw)} flexible unserved`)
-  if (m.batteryMode === 'charging' || m.batteryMode === 'discharging') parts.push(`battery ${m.batteryMode}`)
+  const parts = [m.outage ? 'blackout' : 'grid on']
+  if (m.criticalUnservedKw !== null && m.criticalUnservedKw > FLOW_EPSILON_KW) parts.push(`${formatPower(m.criticalUnservedKw)} essential power lost`)
+  if (m.flexibleUnservedKw !== null && m.flexibleUnservedKw > FLOW_EPSILON_KW) parts.push(`${formatPower(m.flexibleUnservedKw)} flexible use paused`)
+  if (m.batteryMode === 'charging' || m.batteryMode === 'discharging') parts.push(m.batteryMode === 'charging' ? 'battery filling' : 'battery giving power')
   return `${formatHourRange(m.hour)}: ${parts.join(', ')}`
 }
 
@@ -105,17 +105,17 @@ export function TwinTimeline({ hour, onHour, markers, playing, speed, onPlay, on
         </div>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-subtle" aria-label="Day strip legend">
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3.5 rounded-[2px] bg-danger/20" /> Grid outage
+            <span aria-hidden className="h-3 w-3.5 rounded-[2px] bg-danger/20" /> Blackout
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedCritical) }} /> Critical unserved
+            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedCritical) }} /> Essential power lost
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedFlexible) }} /> Flexible unserved
+            <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.unservedFlexible) }} /> Flexible use paused
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.battery) }} /> Battery discharging
-            (faint: charging)
+            <span aria-hidden className="h-0.5 w-3 rounded-full" style={{ backgroundColor: paint(ENERGY_COLORS.battery) }} /> Battery giving power
+            (faint: filling)
           </li>
         </ul>
       </div>

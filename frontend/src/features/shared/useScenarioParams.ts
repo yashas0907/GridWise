@@ -6,8 +6,8 @@ import { DEFAULT_SCENARIO, rememberScenario, useStoredScenario } from './scenari
 
 /** The two schedules every workspace can show, in the order of the switch. */
 export const SCHEDULE_VIEWS = [
-  { value: 'optimized', label: 'Optimized' },
-  { value: 'baseline', label: 'Baseline' },
+  { value: 'optimized', label: 'With GridWise' },
+  { value: 'baseline', label: 'Without GridWise' },
 ] as const satisfies ReadonlyArray<{ value: ScheduleView; label: string }>
 
 /** ?view: anything other than "baseline" reads as the optimized schedule. */

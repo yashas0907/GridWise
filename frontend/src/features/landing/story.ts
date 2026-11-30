@@ -33,10 +33,10 @@ export function dayBeats(run: OptimizationRunResponse): Beat[] {
     id: 'night',
     from: 0,
     to: 6,
-    title: 'Night: the grid carries the campus',
+    title: 'Night: the grid powers the campus',
     body:
       strongest !== null
-        ? `At ${formatHour(strongest)} the battery charges at ${formatPower(s.battery_charge_kw[strongest])}. The tariff that hour is ${formatInr(tariff[strongest], 2)}/kWh${tariff[strongest] === cheapest ? ', the lowest of the day' : ''}.`
+        ? `At ${formatHour(strongest)} the battery charges at ${formatPower(s.battery_charge_kw[strongest])}. Power costs ${formatInr(tariff[strongest], 2)}/kWh that hour${tariff[strongest] === cheapest ? ', the cheapest of the day' : ''}.`
         : `The grid supplies the campus overnight at ${formatInr(tariff[0], 2)}/kWh.`,
   })
 
@@ -46,8 +46,8 @@ export function dayBeats(run: OptimizationRunResponse): Beat[] {
     id: 'solar',
     from: 7,
     to: 14,
-    title: 'Day: solar comes online',
-    body: `Solar output peaks at ${formatPower(s.solar_used_kw[peakSolarHour])} at ${formatHour(peakSolarHour)}${share !== null ? `. Over the whole day it covers ${formatPercent(share * 100)} of what the campus uses` : ''}.`,
+    title: 'Day: the sun takes over',
+    body: `Solar peaks at ${formatPower(s.solar_used_kw[peakSolarHour])} at ${formatHour(peakSolarHour)}${share !== null ? `. Over the whole day it covers ${formatPercent(share * 100)} of what the campus uses` : ''}.`,
   })
 
   const evening = hoursWhere(s.battery_discharge_kw, (kw, h) => kw > FLOW && h >= 12)
@@ -57,13 +57,13 @@ export function dayBeats(run: OptimizationRunResponse): Beat[] {
     id: 'evening',
     from: 15,
     to: 21,
-    title: 'Evening: the battery meets the peak',
+    title: 'Evening: the battery handles the rush',
     body:
       evening.length > 0
         ? holds
-          ? `The battery discharges ${formatHourSpans(evening)}, while grid import holds flat at ${formatPower(peak)}, the day’s highest level.`
-          : `The battery discharges ${formatHourSpans(evening)}. Grid import peaks at ${formatPower(peak)}.`
-        : `Grid import peaks at ${formatPower(peak)}.`,
+          ? `The battery gives power ${formatHourSpans(evening)}, so the grid never goes above ${formatPower(peak)}.`
+          : `The battery gives power ${formatHourSpans(evening)}. Grid use peaks at ${formatPower(peak)}.`
+        : `Grid use peaks at ${formatPower(peak)}.`,
   })
 
   beats.push({
@@ -71,7 +71,7 @@ export function dayBeats(run: OptimizationRunResponse): Beat[] {
     from: 22,
     to: 23,
     title: 'Late night: ready for tomorrow',
-    body: `The battery ends the day with ${formatEnergy(run.optimized_metrics.battery_final_soc_kwh, 0)} stored; the plan requires at least ${formatEnergy(run.solver.terminal_soc_floor_kwh, 0)}.`,
+    body: `The battery ends the day with ${formatEnergy(run.optimized_metrics.battery_final_soc_kwh, 0)} stored, at least the ${formatEnergy(run.solver.terminal_soc_floor_kwh, 0)} needed to start tomorrow.`,
   })
   return beats
 }
@@ -100,14 +100,14 @@ export function revealData(run: OptimizationRunResponse) {
   const peakHour = (series: readonly number[]) => series.reduce((best, v, h) => (v > series[best] ? h : best), 0)
   const changes: Change[] = [
     {
-      label: 'Peak grid demand',
+      label: 'Peak grid use',
       baseline: formatPower(b.peak_grid_demand_kw),
       optimized: formatPower(o.peak_grid_demand_kw),
       delta: signed(relative(b.peak_grid_demand_kw, o.peak_grid_demand_kw)),
       better: o.peak_grid_demand_kw < b.peak_grid_demand_kw - FLOW,
     },
     {
-      label: 'Total billed cost',
+      label: 'Electricity bill',
       baseline: formatInr(b.total_billed_cost_inr),
       optimized: formatInr(o.total_billed_cost_inr),
       delta: signed(relative(b.total_billed_cost_inr, o.total_billed_cost_inr)),
@@ -121,7 +121,7 @@ export function revealData(run: OptimizationRunResponse) {
       better: Math.abs(relative(b.carbon_emissions_kg, o.carbon_emissions_kg)) < 0.05 ? null : o.carbon_emissions_kg < b.carbon_emissions_kg,
       note:
         o.carbon_emissions_kg > b.carbon_emissions_kg
-          ? 'Slightly higher: the battery cycles more, and every cycle loses some energy that the grid replaces.'
+          ? 'Slightly higher: the battery is used more, and a battery loses a little energy each time, which the grid makes up.'
           : undefined,
     },
   ]

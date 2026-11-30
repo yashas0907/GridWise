@@ -50,20 +50,20 @@ function MoneyTooltip({ row, kind }: { row: HourlyMoneyRow | undefined; kind: 'h
   const lines: Array<[string, string]> =
     kind === 'hourlyCost'
       ? [
-          ['Tariff', `${formatInr(row.tariffInrPerKwh, 2)}/kWh`],
-          ['Baseline energy charge', formatInr(row.baselineCostInr, 0)],
-          ['Optimized energy charge', formatInr(row.optimizedCostInr, 0)],
+          ['Price', `${formatInr(row.tariffInrPerKwh, 2)}/kWh`],
+          ['Energy cost without GridWise', formatInr(row.baselineCostInr, 0)],
+          ['Energy cost with GridWise', formatInr(row.optimizedCostInr, 0)],
         ]
       : [
-          ['Grid carbon intensity', `${formatNumber(row.carbonKgPerKwh, 2)} kg/kWh`],
-          ['Baseline emissions', `${formatNumber(row.baselineCarbonKg, 1)} kg`],
-          ['Optimized emissions', `${formatNumber(row.optimizedCarbonKg, 1)} kg`],
+          ['Grid carbon per kWh', `${formatNumber(row.carbonKgPerKwh, 2)} kg/kWh`],
+          ['Carbon without GridWise', `${formatNumber(row.baselineCarbonKg, 1)} kg`],
+          ['Carbon with GridWise', `${formatNumber(row.optimizedCarbonKg, 1)} kg`],
         ]
   return (
     <div className="rounded-control border border-line-strong bg-surface-700 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 font-medium text-fg tabular">
         {formatHourRange(row.hour)}
-        {!row.gridAvailable && <span className="ml-2 text-danger">Grid outage</span>}
+        {!row.gridAvailable && <span className="ml-2 text-danger">Blackout</span>}
       </p>
       {lines.map(([label, value]) => (
         <p key={label} className="flex justify-between gap-4 text-fg-muted">
@@ -104,10 +104,10 @@ function MoneyChart({ kind, run, view, hour, onHour }: AnalyticsChartProps & { k
           <YAxis yAxisId="right" orientation="right" width={40} tick={axisTick} tickLine={false} axisLine={false} domain={[0, 'auto']} tickFormatter={(v: number) => formatNumber(v, 2)} />
         )}
         <Tooltip cursor={{ fill: 'var(--chart-hover-fill)' }} content={(props) => <MoneyTooltip kind={kind} row={props.payload?.[0]?.payload as HourlyMoneyRow | undefined} />} />
-        <Bar yAxisId="left" dataKey={cost ? 'baselineCostInr' : 'baselineCarbonKg'} name="Baseline" fill={`url(#${HATCH_ID})`} stroke={CHART_COLORS.tariff} strokeWidth={0.5} isAnimationActive={animate} />
-        <Bar yAxisId="left" dataKey={cost ? 'optimizedCostInr' : 'optimizedCarbonKg'} name="Optimized" fill={ENERGY_COLORS.grid} fillOpacity={0.85} isAnimationActive={animate} />
+        <Bar yAxisId="left" dataKey={cost ? 'baselineCostInr' : 'baselineCarbonKg'} name="Without GridWise" fill={`url(#${HATCH_ID})`} stroke={CHART_COLORS.tariff} strokeWidth={0.5} isAnimationActive={animate} />
+        <Bar yAxisId="left" dataKey={cost ? 'optimizedCostInr' : 'optimizedCarbonKg'} name="With GridWise" fill={ENERGY_COLORS.grid} fillOpacity={0.85} isAnimationActive={animate} />
         {!cost && (
-          <Line yAxisId="right" type="monotone" dataKey="carbonKgPerKwh" name="Grid carbon intensity" stroke={ENERGY_COLORS.solar} strokeWidth={1.75} strokeDasharray="5 3" dot={false} isAnimationActive={animate} />
+          <Line yAxisId="right" type="monotone" dataKey="carbonKgPerKwh" name="Grid carbon per kWh" stroke={ENERGY_COLORS.solar} strokeWidth={1.75} strokeDasharray="5 3" dot={false} isAnimationActive={animate} />
         )}
         {cost && (
           <ReferenceLine

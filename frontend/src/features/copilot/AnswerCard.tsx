@@ -5,7 +5,7 @@ import { cn, StatusPill } from '../../design'
 import { CONSIDERATION_NOTE, type Answer } from './engine/answer'
 import { contextLabel, sameContext, type ContextSnapshot } from './engine/context'
 import { EvidenceVisual } from './EvidenceVisual'
-import { formatEvidence, isEvidence, type Evidence, type EvidenceCategory, type Segment } from './engine/evidence'
+import { formatEvidence, isEvidence, plainLabel, type Evidence, type EvidenceCategory, type Segment } from './engine/evidence'
 
 const CATEGORY_LABEL: Record<EvidenceCategory, string> = {
   simulation: 'Backend result',
@@ -36,7 +36,7 @@ function EvidenceValue({ evidence }: { evidence: Evidence }) {
   return (
     <span
       data-evidence={evidence.id}
-      title={`${evidence.label}: ${evidence.path === 'derived' ? evidence.formula : evidence.path}`}
+      title={`${plainLabel(evidence.label)}: ${evidence.path === 'derived' ? evidence.formula : evidence.path}`}
       className={cn(
         'font-medium text-fg',
         !long && 'tabular underline decoration-fg-subtle decoration-dotted underline-offset-[3px]',
@@ -49,7 +49,7 @@ function EvidenceValue({ evidence }: { evidence: Evidence }) {
 
 function evidenceSource(e: Evidence, byId: Map<string, Evidence>): string {
   if (e.path === 'derived') {
-    const inputs = (e.inputs ?? []).map((id) => byId.get(id)?.label).filter(Boolean)
+    const inputs = (e.inputs ?? []).map((id) => byId.get(id)?.label).filter(Boolean).map((label) => plainLabel(label!))
     return inputs.length > 0 ? `${e.formula}; from ${inputs.join(', ')}` : (e.formula ?? '')
   }
   if (e.path === 'context.hour') return 'The hour selected in the workspace'
@@ -67,7 +67,7 @@ export function EvidenceList({ evidence, className }: { evidence: Evidence[]; cl
       {evidence.map((e) => (
         <li key={e.id} className="py-2 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <span className="min-w-0 text-xs text-fg-muted">{e.label}</span>
+            <span className="min-w-0 text-xs text-fg-muted">{plainLabel(e.label)}</span>
             <span className={cn('text-xs font-medium text-fg', e.unit !== 'text' && 'tabular')}>{formatEvidence(e)}</span>
           </div>
           <div className="mt-1 flex flex-wrap items-start gap-x-2 gap-y-1 text-[11px] leading-relaxed text-fg-subtle">
@@ -230,7 +230,7 @@ export function AnswerCard({ answer, current, onAsk, onNavigate, onInspect, insp
                 aria-pressed={inspected}
                 className="hidden items-center gap-1 rounded-control border border-line-strong px-2.5 py-1 text-xs font-medium text-fg-muted transition-colors hover:text-fg xl:inline-flex"
               >
-                Show evidence in the side pane
+                Show evidence beside the answer
               </button>
             )}
           </div>

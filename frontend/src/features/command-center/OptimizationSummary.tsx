@@ -20,23 +20,23 @@ export function OptimizationSummary({ run }: { run: OptimizationRunResponse }) {
   const lexicographic = solver.method === 'lexicographic' && solver.priority_stages.length > 0
 
   return (
-    <Panel title="Optimization summary" description="How this schedule was found, and the independent check of its physics.">
+    <Panel title="How the plan was made" description="GridWise’s optimizer searched for the best plan, then a separate check confirmed it obeys every physical limit.">
       <dl className="divide-y divide-line">
-        <DetailRow label="Solver">
+        <DetailRow label="Result">
           <span className="inline-flex flex-wrap items-center justify-end gap-2">
             <SolverStatusPill status={solver.status} />
             {solver.status === 'optimal' && !solver.proven_optimal && <StatusPill tone="caution">Not proven</StatusPill>}
           </span>
         </DetailRow>
         <DetailRow label="Method">
-          {lexicographic ? `Priority order, ${solver.priority_stages.length} stages` : 'Single economic solve'}
+          {lexicographic ? `Essentials first, in ${solver.priority_stages.length} steps` : 'Cheapest plan in one step'}
         </DetailRow>
-        <DetailRow label="Solve time">{formatDuration(solver.solve_time_ms)}</DetailRow>
-        <DetailRow label="Backend time, including the baseline and checks">{formatDuration(run.execution_time_ms)}</DetailRow>
-        <DetailRow label="Model size">
-          {solver.num_variables} variables, {solver.num_binary_variables} binary, {solver.num_constraints} constraints
+        <DetailRow label="Planning time">{formatDuration(solver.solve_time_ms)}</DetailRow>
+        <DetailRow label="Total time, with checks">{formatDuration(run.execution_time_ms)}</DetailRow>
+        <DetailRow label="Problem size">
+          {solver.num_variables} decisions ({solver.num_binary_variables} on/off), {solver.num_constraints} rules
         </DetailRow>
-        <DetailRow label="Independent validation">
+        <DetailRow label="Physics check">
           {validation.optimized_schedule_valid ? (
             <StatusPill tone="positive">
               Passed {validation.checks.length} {validation.checks.length === 1 ? 'check' : 'checks'}
@@ -45,18 +45,18 @@ export function OptimizationSummary({ run }: { run: OptimizationRunResponse }) {
             <StatusPill tone="critical">Failed</StatusPill>
           )}
         </DetailRow>
-        <DetailRow label="Baseline schedule">
+        <DetailRow label="Without GridWise">
           {run.baseline_feasible && run.baseline_violations.length === 0 ? (
-            'Physically valid'
+            'Valid'
           ) : (
-            <StatusPill tone="caution">{run.baseline_violations.length} violations</StatusPill>
+            <StatusPill tone="caution">{run.baseline_violations.length} limits broken</StatusPill>
           )}
         </DetailRow>
       </dl>
 
       {lexicographic && (
         <div className="mt-5">
-          <h3 className="text-sm font-medium text-fg">Priority stages</h3>
+          <h3 className="text-sm font-medium text-fg">The plan’s priorities, in order</h3>
           <ol className="mt-2 space-y-1.5">
             {PRIORITY_STAGES.map((stage, index) => {
               const measured = stages.get(stage.name)
@@ -73,7 +73,7 @@ export function OptimizationSummary({ run }: { run: OptimizationRunResponse }) {
                     {stage.title}
                   </span>
                   <span className="shrink-0 text-fg tabular">
-                    <span className="sr-only">Optimum: </span>
+                    <span className="sr-only">Best result: </span>
                     {value}
                   </span>
                 </li>
@@ -81,15 +81,15 @@ export function OptimizationSummary({ run }: { run: OptimizationRunResponse }) {
             })}
           </ol>
           <p className="mt-2 text-xs text-fg-subtle">
-            Each stage keeps the optimum of the one before it, so cost is never traded against critical load.
+            Each step keeps the result of the one before, so money is never saved by cutting power to essential buildings.
           </p>
         </div>
       )}
 
       <div className="mt-5">
-        <h3 className="text-sm font-medium text-fg">Operational notes ({operational.length})</h3>
+        <h3 className="text-sm font-medium text-fg">Things to watch ({operational.length})</h3>
         {operational.length === 0 ? (
-          <p className="mt-2 text-sm text-fg-muted">No operational warnings for this run.</p>
+          <p className="mt-2 text-sm text-fg-muted">Nothing to watch in this plan.</p>
         ) : (
           <ul className="mt-2 space-y-2">
             {operational.map((warning) => (
@@ -109,7 +109,7 @@ export function OptimizationSummary({ run }: { run: OptimizationRunResponse }) {
         {tradeOffs.length > 0 && (
           <details className={disclosure}>
             <summary className={summaryClass}>
-              {tradeOffs.length} {tradeOffs.length === 1 ? 'metric' : 'metrics'} where the optimized schedule is worse than the baseline
+              {tradeOffs.length} {tradeOffs.length === 1 ? 'number' : 'numbers'} where GridWise does worse than no planning
             </summary>
             <ul className="space-y-2 border-t border-line px-3 py-3 text-xs leading-relaxed text-fg-muted">
               {tradeOffs.map((warning) => (
@@ -119,7 +119,7 @@ export function OptimizationSummary({ run }: { run: OptimizationRunResponse }) {
           </details>
         )}
         <details className={disclosure}>
-          <summary className={summaryClass}>{run.assumptions.length} assumptions in this run</summary>
+          <summary className={summaryClass}>{run.assumptions.length} assumptions behind these numbers</summary>
           <ul className="divide-y divide-line border-t border-line px-3">
             {run.assumptions.map((assumption) => {
               const value = assumptionValueText(assumption)
@@ -138,7 +138,7 @@ export function OptimizationSummary({ run }: { run: OptimizationRunResponse }) {
           </ul>
         </details>
         <details className={disclosure}>
-          <summary className={summaryClass}>Scenario inputs</summary>
+          <summary className={summaryClass}>The campus in this scenario</summary>
           <div className="border-t border-line px-3">
             <CampusAssets scenario={run.scenario} />
           </div>

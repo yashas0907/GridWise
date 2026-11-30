@@ -6,23 +6,23 @@ export type Tone = 'positive' | 'caution' | 'critical' | 'neutral' | 'info'
 export const RESILIENCE_STATUS: Record<ResilienceStatus, { tone: Tone; label: string; title: string }> = {
   fully_served: {
     tone: 'positive',
-    label: 'Fully served',
-    title: 'All critical and flexible demand and the EV requirement were served.',
+    label: 'Everything powered',
+    title: 'Every building and every electric car got all the power it needed.',
   },
   critical_load_protected: {
     tone: 'caution',
-    label: 'Critical load protected',
-    title: 'All critical demand was served; some flexible load or EV energy was not.',
+    label: 'Essentials protected',
+    title: 'Essential buildings kept full power; some less urgent use or EV charging was paused.',
   },
   critical_load_at_risk: {
     tone: 'critical',
-    label: 'Critical load at risk',
-    title: 'Some critical demand could not be served.',
+    label: 'Essentials at risk',
+    title: 'Even essential buildings lost some power.',
   },
   infeasible: {
     tone: 'critical',
-    label: 'Infeasible',
-    title: 'No physically valid schedule exists for this scenario.',
+    label: 'Impossible',
+    title: 'No plan can meet this scenario’s limits.',
   },
 }
 
@@ -30,12 +30,12 @@ export const RESILIENCE_STATUS: Record<ResilienceStatus, { tone: Tone; label: st
 export function solverStatusMeta(status: SolverStatus): { tone: Tone; label: string } {
   switch (status) {
     case 'optimal':
-      return { tone: 'positive', label: 'Proven optimal' }
+      return { tone: 'positive', label: 'Best plan (proven)' }
     case 'time_limit_feasible':
-      return { tone: 'caution', label: 'Feasible, not proven optimal' }
+      return { tone: 'caution', label: 'Good plan, not proven best' }
     case 'infeasible':
-      return { tone: 'critical', label: 'Infeasible' }
+      return { tone: 'critical', label: 'No plan possible' }
     default:
-      return { tone: 'critical', label: 'Solver failed' }
+      return { tone: 'critical', label: 'Planning failed' }
   }
 }

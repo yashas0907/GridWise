@@ -17,10 +17,10 @@ export function ResilienceAnalytics({ run, view, hour, onHour }: { run: Optimiza
       <div className="rounded-panel border border-line bg-surface-900 p-4">
         <div className="flex flex-wrap items-center gap-3 text-xs text-fg-subtle">
           <span className="inline-flex items-center gap-2">
-            Baseline <ResilienceStatusPill status={run.resilience.baseline.resilience_status} />
+            Without GridWise <ResilienceStatusPill status={run.resilience.baseline.resilience_status} />
           </span>
           <span className="inline-flex items-center gap-2">
-            Optimized <ResilienceStatusPill status={run.resilience.optimized.resilience_status} />
+            With GridWise <ResilienceStatusPill status={run.resilience.optimized.resilience_status} />
           </span>
           {!shedding && <span>Load shedding is not allowed in this scenario.</span>}
         </div>
@@ -34,13 +34,13 @@ export function ResilienceAnalytics({ run, view, hour, onHour }: { run: Optimiza
         )}
       </div>
 
-      <Panel title="Load service, baseline against optimized" description="Every resilience figure the backend reports for this scenario. Higher is better for served shares; lower is better for unserved energy.">
+      <Panel title="Blackout protection, without vs with GridWise" description="Every blackout number for this scenario. Higher is better for power kept on; lower is better for power lost.">
         <PairTable rows={resilienceRows(run)} caption="Resilience, baseline against optimized" />
       </Panel>
 
-      <MoreDetail label="Hour by hour: load service, battery and the disruption timeline (the same views as the Resilience Center)">
+      <MoreDetail label="Hour by hour: who got power, the battery, and the blackout timeline (as in the Resilience Center)">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Panel title={`Hourly load service, ${view}`} description="Served and unserved load each hour. Outage hours are shaded.">
+        <Panel title={`Who got power, ${view === 'optimized' ? 'with' : 'without'} GridWise`} description="Power delivered and lost each hour. Blackout hours are shaded.">
           <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
             {LOAD_SERIES.map((series) => (
               <li key={series.key} className="inline-flex items-center gap-1.5">
@@ -49,10 +49,10 @@ export function ResilienceAnalytics({ run, view, hour, onHour }: { run: Optimiza
               </li>
             ))}
           </ul>
-          <ChartSlot kind="loadService" run={run} view={view} hour={hour} onHour={onHour} label={`Hourly load service, ${view} schedule. A table version follows for screen readers.`} />
+          <ChartSlot kind="loadService" run={run} view={view} hour={hour} onHour={onHour} label={`Who got power each hour, ${view === 'optimized' ? 'with' : 'without'} GridWise. A table version follows for screen readers.`} />
           <LoadServiceTable run={run} view={view} />
         </Panel>
-        <Panel title={`Battery state of charge, ${view}`} description="Stored energy against the battery’s limits, with charging, discharging and grid import.">
+        <Panel title={`Battery level, ${view === 'optimized' ? 'with' : 'without'} GridWise`} description="How full the battery is, when it fills and gives power, and how much comes from the grid.">
           <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
             <li className="inline-flex items-center gap-1.5">
               <span aria-hidden className="h-0.5 w-4 rounded-full" style={{ backgroundColor: ENERGY_COLORS.battery }} /> Stored energy, kWh (left)
@@ -64,11 +64,11 @@ export function ResilienceAnalytics({ run, view, hour, onHour }: { run: Optimiza
               <span aria-hidden className="h-0.5 w-4 rounded-full" style={{ backgroundColor: ENERGY_COLORS.grid }} /> Grid import, kW
             </li>
           </ul>
-          <ChartSlot kind="battery" run={run} view={view} hour={hour} onHour={onHour} label={`Battery state of charge, ${view} schedule. The hourly data table in Energy performance has every value.`} />
+          <ChartSlot kind="battery" run={run} view={view} hour={hour} onHour={onHour} label={`Battery level, ${view === 'optimized' ? 'with' : 'without'} GridWise. The hourly data table has every value.`} />
         </Panel>
       </div>
 
-      <Panel title="Grid and solar disruption" description="The scenario’s outage hours and solar reductions, from its inputs.">
+      <Panel title="Blackouts and cloudy hours" description="When this scenario has no grid or less sun.">
         <DisruptionTimeline scenario={run.scenario} />
       </Panel>
       </MoreDetail>

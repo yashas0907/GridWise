@@ -41,18 +41,18 @@ function RunBar({
   const { changes, valid, result, upToDate, canRun, draft } = studio
   const errorCount = Object.keys(studio.errors).length
   const status = result.isFetching
-    ? 'Solving on the backend. The results appear as soon as the solver finishes.'
+    ? 'GridWise is planning… the results appear in a moment.'
     : !draft
-      ? 'Loading the base scenario…'
+      ? 'Loading the starting scenario…'
       : !valid
-        ? `${errorCount} ${errorCount === 1 ? 'input needs' : 'inputs need'} attention before running.`
+        ? `${errorCount} ${errorCount === 1 ? 'setting needs' : 'settings need'} fixing before you can run.`
         : upToDate
           ? result.isError
-            ? 'The last run did not produce a schedule. The reason is shown with the results.'
-            : 'Run complete. The results show this exact draft.'
+            ? 'The last run found no plan. The reason is shown with the results.'
+            : 'Done. The results match your current settings.'
           : studio.submission
-            ? 'Your draft differs from the last run.'
-            : 'Nothing has run yet. Editing never starts the optimizer.'
+            ? 'You changed something since the last run.'
+            : 'Nothing has run yet. Changing settings never starts a run.'
 
   return (
     <section
@@ -61,8 +61,8 @@ function RunBar({
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="text-xs text-fg-subtle">Base scenario</span>
-          <SegmentedControl label="Base scenario" options={BASE_OPTIONS} value={studio.baseId} onChange={onBaseRequest} />
+          <span className="text-xs text-fg-subtle">Start from</span>
+          <SegmentedControl label="Start from" options={BASE_OPTIONS} value={studio.baseId} onChange={onBaseRequest} />
           <span
             className={cn(
               'rounded-full px-2 py-0.5 text-xs font-medium tabular',
@@ -80,7 +80,7 @@ function RunBar({
             className="inline-flex items-center gap-1.5 rounded-control border border-line-strong px-3 py-2 text-sm text-fg-muted transition-colors hover:text-fg disabled:opacity-40"
           >
             <RotateCcw aria-hidden size={14} />
-            Reset to base
+            Reset to the original
           </button>
           <button
             type="button"
@@ -96,12 +96,12 @@ function RunBar({
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <p id="studio-run-status" role="status" className="text-xs text-fg-subtle">
-          {status} <span className="hidden sm:inline">{STUDIO_BASES[studio.baseId].behaviour}</span>
+          {status}
           {studio.submission && (
             <span className="mt-0.5 block text-fg-muted tabular">
               Last run {formatClockTime(studio.submission.ranAt)} (this browser):{' '}
               {studio.submission.changes.length === 0
-                ? 'the base scenario, unchanged.'
+                ? 'the original scenario, unchanged.'
                 : `${studio.submission.changes.length} changed ${studio.submission.changes.length === 1 ? 'input' : 'inputs'}.`}
             </span>
           )}
@@ -126,7 +126,7 @@ function RunBar({
                 type="button"
                 onClick={() => studio.resetControl(key)}
                 className="rounded-control border border-line-strong bg-surface-800 px-2 py-0.5 text-[11px] text-fg-muted hover:text-fg"
-                aria-label={`${SPEC_BY_KEY[key].label}: ${formatControl(key, studio.baseControls![key])} to ${formatControl(key, studio.draft![key])}. Reset to base`}
+                aria-label={`${SPEC_BY_KEY[key].label}: ${formatControl(key, studio.baseControls![key])} to ${formatControl(key, studio.draft![key])}. Reset to the original`}
               >
                 {SPEC_BY_KEY[key].label}: {formatControl(key, studio.baseControls![key])} → {formatControl(key, studio.draft![key])}
                 <span aria-hidden className="ml-1 text-fg-subtle">×</span>
@@ -265,7 +265,7 @@ export function StudioPage() {
                 onApply={studio.applyControls}
               />
             ) : (
-              <div className="space-y-3" aria-busy aria-label="Loading the base scenario">
+              <div className="space-y-3" aria-busy aria-label="Loading the starting scenario">
                 {[0, 1, 2].map((i) => (
                   <Skeleton key={i} className="h-48 w-full rounded-panel" />
                 ))}

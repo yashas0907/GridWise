@@ -22,10 +22,10 @@ const axisTick = { fill: CHART_COLORS.axis, fontSize: 11 }
 function BatteryTooltip({ row }: { row: BatteryRow | undefined }) {
   if (!row) return null
   const lines: Array<[string, string]> = [
-    ['Stored at end of hour', formatEnergy(row.socKwh)],
-    ['Discharging (to campus)', formatPower(row.dischargeKw)],
-    ['Charging', formatPower(-row.chargeKw)],
-    ['Grid import', row.gridAvailable ? formatPower(row.gridImportKw) : 'Grid outage'],
+    ['In the battery, end of hour', formatEnergy(row.socKwh)],
+    ['Giving power to the campus', formatPower(row.dischargeKw)],
+    ['Filling', formatPower(-row.chargeKw)],
+    ['From the grid', row.gridAvailable ? formatPower(row.gridImportKw) : 'Blackout'],
   ]
   return (
     <div className="rounded-control border border-line-strong bg-surface-700 px-3 py-2 text-xs shadow-lg">

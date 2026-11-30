@@ -21,26 +21,26 @@ export function CampusAssets({ scenario }: { scenario: CampusScenario }) {
   const roundTrip = (battery?.charge_efficiency ?? 1) * (battery?.discharge_efficiency ?? 1)
   return (
     <dl className="divide-y divide-line">
-      <DetailRow label="Solar forecast peak">{formatPower(solarPeak)}</DetailRow>
+      <DetailRow label="Solar panels, at their best">{formatPower(solarPeak)}</DetailRow>
       <DetailRow label="Battery">
         {formatEnergy(battery?.capacity_kwh, 0)}, {formatPower(battery?.max_discharge_kw, 0)}
       </DetailRow>
-      <DetailRow label="Battery round-trip efficiency">{formatRatio(roundTrip)}</DetailRow>
-      <DetailRow label="Battery wear cost">
+      <DetailRow label="Battery energy kept after a fill and use">{formatRatio(roundTrip)}</DetailRow>
+      <DetailRow label="Battery wear and tear">
         <span className="inline-flex items-center gap-2">
-          {formatInr(battery?.wear_cost_inr_per_kwh, 0)} per kWh cycled
-          <AssumptionBadge align="end" title="Battery wear cost" description="Simulation assumption, not a verified market price. Half is charged per kWh in, half per kWh out." />
+          {formatInr(battery?.wear_cost_inr_per_kwh, 0)} per kWh through the battery
+          <AssumptionBadge align="end" title="Battery wear and tear" description="An assumed cost, not a real market price. Half is counted when energy goes in, half when it comes out." />
         </span>
       </DetailRow>
-      <DetailRow label="EV fleet">
+      <DetailRow label="Electric cars">
         {formatEnergy(ev?.required_energy_kwh, 0)} between {formatHour(ev?.available_from_hour)} and{' '}
         {formatHour(ev?.deadline_hour)}
       </DetailRow>
-      <DetailRow label="Grid import limit">{formatPower(scenario.grid?.max_import_kw, 0)}</DetailRow>
-      <DetailRow label="Demand charge">
+      <DetailRow label="Most the grid can supply">{formatPower(scenario.grid?.max_import_kw, 0)}</DetailRow>
+      <DetailRow label="Peak charge">
         <span className="inline-flex items-center gap-2">
-          {formatInr(scenario.billing?.demand_charge_inr_per_kw, 0)} per kW of peak
-          <AssumptionBadge align="end" title="Demand charge" description="Daily-equivalent simulation assumption, not a real utility tariff." />
+          {formatInr(scenario.billing?.demand_charge_inr_per_kw, 0)} per kW of the day’s peak
+          <AssumptionBadge align="end" title="Peak charge" description="An assumed daily charge for the highest grid use, not a real utility price." />
         </span>
       </DetailRow>
     </dl>

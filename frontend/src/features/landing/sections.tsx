@@ -60,8 +60,8 @@ export function Hero({ day, outage }: { day: Query; outage: Query }) {
             <span data-hero-line className="block">of campus energy.</span>
           </h1>
           <p data-hero-line className="mt-6 max-w-lg text-[18px] leading-relaxed text-fg-muted">
-            GridWise schedules grid import, solar, battery storage and EV charging for a simulated campus with a mathematical
-            optimizer. It shows what the plan saves against simple rules, and what keeps running when the grid fails.
+            GridWise decides, hour by hour, when a campus should use solar, its battery or the grid. It shows how much that
+            saves compared with no planning, and which buildings stay powered when the grid fails.
           </p>
           <div data-hero-line className="mt-8 flex flex-wrap items-center gap-3">
             <Link to="/command" className="inline-flex items-center gap-2 rounded-full bg-[#f2b544] px-6 py-3 text-[15px] font-bold text-[#1a120c] transition-transform hover:scale-[1.03]">
@@ -78,9 +78,9 @@ export function Hero({ day, outage }: { day: Query; outage: Query }) {
             </Link>
           </div>
           <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6">
-            <HeroFact label="Peak grid demand" value={reveal ? reveal.changes[0].delta : null} note="Preset A, optimized" />
-            <HeroFact label="Total billed cost" value={reveal ? reveal.changes[1].delta : null} note="Preset A, optimized" />
-            <HeroFact label="Critical load served" value={blackout ? formatPercent(blackout.criticalServed.optimized) : null} note={blackout ? `${blackout.outage.length} h outage, baseline ${formatPercent(blackout.criticalServed.baseline)}` : 'Preset C'} />
+            <HeroFact label="Peak grid use" value={reveal ? reveal.changes[0].delta : null} note="Scenario A, with GridWise" />
+            <HeroFact label="Electricity bill" value={reveal ? reveal.changes[1].delta : null} note="Scenario A, with GridWise" />
+            <HeroFact label="Essential power kept on" value={blackout ? formatPercent(blackout.criticalServed.optimized) : null} note={blackout ? `${blackout.outage.length} h blackout, ${formatPercent(blackout.criticalServed.baseline)} without GridWise` : 'Scenario C'} />
           </dl>
         </div>
         <div data-hero-scene className="relative -mx-5 order-first sm:mx-0 lg:order-none lg:-mr-10">
@@ -88,16 +88,16 @@ export function Hero({ day, outage }: { day: Query; outage: Query }) {
             data={run ? twinHour(run, 'optimized', hour) : null}
             animate
             maxKw={run ? maxFlowKw(run) : 500}
-            label={run ? sceneLabel(run, 'optimized', hour) : 'Simulated campus, loading the optimized day'}
+            label={run ? sceneLabel(run, 'optimized', hour) : 'Simulated campus, loading the GridWise plan'}
             className="h-auto w-full"
           />
           <p data-hero-meta className="landing-eyebrow mt-1 px-5 text-right text-[10px] text-fg-subtle sm:px-0">
-            {run ? `${run.scenario_name} · optimized · ${formatHourRange(hour)} · simulated` : 'Solving the simulated day…'}
+            {run ? `${run.scenario_name} · with GridWise · ${formatHourRange(hour)} · simulated` : 'Planning the simulated day…'}
           </p>
         </div>
       </div>
       <p data-hero-meta className="landing-eyebrow absolute bottom-4 left-5 hidden text-[10px] text-fg-subtle sm:left-8 sm:block">
-        Synthetic campus data · SciPy MILP with HiGHS · No live telemetry
+        Example campus data · Planned by an optimizer · Not live data
       </p>
     </section>
   )
@@ -131,7 +131,7 @@ export function DayStory({ day, clock, motion, onHour }: { day: Query; clock: nu
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-8 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
         <div className="min-w-0">
           <p className="landing-eyebrow text-[11px] text-volt">01 · One simulated day</p>
-          <h2 id="story-title" className="landing-display mt-4 text-4xl font-semibold text-fg sm:text-5xl">24 hours, solved together.</h2>
+          <h2 id="story-title" className="landing-display mt-4 text-4xl font-semibold text-fg sm:text-5xl">24 hours, planned together.</h2>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-fg-muted">
             The optimizer plans the whole day at once. {motion ? 'Scroll to move through it, hour by hour.' : 'Choose an hour to see the plan.'}
           </p>
@@ -145,7 +145,7 @@ export function DayStory({ day, clock, motion, onHour }: { day: Query; clock: nu
                   <p className="font-mono text-4xl font-semibold tracking-tight text-fg tabular xl:text-5xl">{formatHour(hour)}</p>
                 </div>
                 <CampusRig data={twinHour(run, 'optimized', hour)} animate clock={clock} maxKw={maxFlowKw(run)} label={sceneLabel(run, 'optimized', hour)} className="mx-auto h-auto max-h-[58svh] w-full" />
-                <p className="landing-eyebrow text-right text-[10px] text-fg-subtle">{run.scenario_name} · optimized · simulated</p>
+                <p className="landing-eyebrow text-right text-[10px] text-fg-subtle">{run.scenario_name} · with GridWise · simulated</p>
               </div>
               <DayStrip run={run} hour={hour} />
               <HourReadout run={run} hour={hour} />
@@ -241,17 +241,17 @@ export function OptimizationReveal({ day }: { day: Query }) {
     <section data-reveal aria-labelledby="reveal-title" className="landing-scene relative flex items-center overflow-hidden border-t border-white/5 bg-night py-20 lg:pb-4 lg:pt-20">
       <div aria-hidden className="absolute inset-0 bg-[radial-gradient(50%_60%_at_50%_100%,rgb(60_242_154/0.08),transparent_70%)]" />
       <div className="relative mx-auto w-full max-w-[1200px] px-5 sm:px-8">
-        <p className="landing-eyebrow text-[11px] text-volt">02 · Baseline against optimized</p>
+        <p className="landing-eyebrow text-[11px] text-volt">02 · Without GridWise vs with GridWise</p>
         <h2 id="reveal-title" className="landing-display mt-4 max-w-3xl text-4xl font-semibold text-fg sm:text-5xl">
           Same campus, same day. A flatter grid.
         </h2>
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-fg-muted">
-          The baseline follows fixed hour-by-hour rules. The optimizer plans all 24 hours together. Below: grid import for
-          {run ? ` ${run.scenario_name}` : ' the normal day'}, both schedules, from the same backend run.
+          Without GridWise, the campus follows simple fixed rules. GridWise plans all 24 hours at once. Below: power taken
+          from the grid on{run ? ` ${run.scenario_name}` : ' the normal day'}, both ways.
         </p>
         {run && data ? (
           <>
-            <svg viewBox={`-50 -40 ${CHART.w + 70} ${CHART.h + 70}`} className="mt-8 h-auto w-full" role="img" aria-label={`Grid import by hour. Baseline peak ${formatPower(data.baselinePeak)} at ${formatHour(data.baselinePeakHour)}; optimized peak ${formatPower(data.optimizedPeak)}, reached in ${data.plateauHours} hours.`}>
+            <svg viewBox={`-50 -40 ${CHART.w + 70} ${CHART.h + 70}`} className="mt-8 h-auto w-full" role="img" aria-label={`Power from the grid by hour. Without GridWise the peak is ${formatPower(data.baselinePeak)} at ${formatHour(data.baselinePeakHour)}; with GridWise it is ${formatPower(data.optimizedPeak)}, reached in ${data.plateauHours} hours.`}>
               <defs>
                 <linearGradient id="reveal-opt" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#b2d86b" stopOpacity="0.22" />
@@ -275,19 +275,19 @@ export function OptimizationReveal({ day }: { day: Query }) {
                 <line x1={0} x2={CHART.w} y1={y(data.baselinePeak)} y2={y(data.baselinePeak)} stroke="#ff5468" strokeDasharray="6 6" strokeWidth="1.5" />
                 <circle cx={x(data.baselinePeakHour)} cy={y(data.baselinePeak)} r={6} fill="#ff5468" />
                 <text x={x(data.baselinePeakHour) - 12} y={y(data.baselinePeak) - 12} textAnchor="end" fontSize="15" fill="#ff9aa6" fontWeight="600">
-                  Baseline peak {formatPower(data.baselinePeak)} at {formatHour(data.baselinePeakHour)}
+                  Without GridWise: peak {formatPower(data.baselinePeak)} at {formatHour(data.baselinePeakHour)}
                 </text>
               </g>
               <g data-reveal-step="optimized">
                 <line x1={0} x2={CHART.w} y1={y(data.optimizedPeak)} y2={y(data.optimizedPeak)} stroke="#b2d86b" strokeDasharray="6 6" strokeWidth="1.5" />
                 <text x={x(4.2)} y={y(data.optimizedPeak) - 12} fontSize="15" fill="#b2d86b" fontWeight="600">
-                  Optimized peak {formatPower(data.optimizedPeak)}, held flat for {data.plateauHours} h
+                  With GridWise: peak {formatPower(data.optimizedPeak)}, held flat for {data.plateauHours} h
                 </text>
               </g>
             </svg>
             <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs text-fg-subtle" aria-hidden>
-              <span className="flex items-center gap-2"><span className="h-0.5 w-6 bg-[#a99c94]" />Baseline (rule-based)</span>
-              <span className="flex items-center gap-2"><span className="h-1 w-6 rounded-full bg-volt" />Optimized</span>
+              <span className="flex items-center gap-2"><span className="h-0.5 w-6 bg-[#a99c94]" />Without GridWise (simple rules)</span>
+              <span className="flex items-center gap-2"><span className="h-1 w-6 rounded-full bg-volt" />With GridWise</span>
             </div>
             <dl className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {data.changes.map((change) => (
@@ -325,19 +325,19 @@ export function Blackout({ outage, hour, motion, onHour, view, onView }: { outag
       <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-8 px-5 sm:px-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="min-w-0">
           <p className="landing-eyebrow text-[11px] text-[#ff9aa6]">03 · When the grid fails</p>
-          <h2 id="blackout-title" className="landing-display mt-4 text-4xl font-semibold text-fg sm:text-5xl">The grid goes dark. Critical load comes first.</h2>
+          <h2 id="blackout-title" className="landing-display mt-4 text-4xl font-semibold text-fg sm:text-5xl">The grid goes dark. Essential buildings come first.</h2>
           {run && data && soFar ? (
             <>
               <p className="mt-4 max-w-md text-[15px] leading-relaxed text-fg-muted">
-                In {run.scenario_name} the grid is down {data.outageLabel}. The optimizer is given the outage hours in advance and
-                serves critical load before anything else; the rule-based baseline reacts only once the grid fails.
+                In {run.scenario_name} the grid is down {data.outageLabel}. GridWise knows the blackout is coming and keeps labs,
+                servers and safety systems powered first. Without GridWise, the campus only reacts once the power is gone.
               </p>
               <div className="mt-8 space-y-4" aria-live="off">
-                <p className="text-xs text-fg-subtle">Critical energy not served, up to the end of {formatHour(hour)}</p>
+                <p className="text-xs text-fg-subtle">Essential power lost, up to {formatHour(hour)}</p>
                 {(['baseline', 'optimized'] as const).map((schedule) => (
                   <div key={schedule}>
                     <div className="flex items-baseline justify-between text-sm">
-                      <span className="text-fg-muted">{schedule === 'baseline' ? 'Baseline' : 'Optimized'}</span>
+                      <span className="text-fg-muted">{schedule === 'baseline' ? 'Without GridWise' : 'With GridWise'}</span>
                       <span className="font-semibold text-fg tabular">{formatEnergy(soFar[schedule])}</span>
                     </div>
                     <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/5">
@@ -348,18 +348,18 @@ export function Blackout({ outage, hour, motion, onHour, view, onView }: { outag
               </div>
               <dl className="mt-8 grid grid-cols-2 gap-4 border-t border-white/10 pt-6">
                 <div>
-                  <dt className="text-[11px] text-fg-subtle">Critical load served</dt>
+                  <dt className="text-[11px] text-fg-subtle">Essential power kept on</dt>
                   <dd className="mt-1 text-2xl font-semibold text-volt tabular">{formatPercent(data.criticalServed.optimized)}</dd>
-                  <dd className="text-xs text-fg-subtle tabular">baseline {formatPercent(data.criticalServed.baseline)}</dd>
+                  <dd className="text-xs text-fg-subtle tabular">without GridWise {formatPercent(data.criticalServed.baseline)}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] text-fg-subtle">Flexible load shed</dt>
+                  <dt className="text-[11px] text-fg-subtle">Less urgent use paused</dt>
                   <dd className="mt-1 text-2xl font-semibold text-[#f6a874] tabular">{formatEnergy(data.flexibleUnserved.optimized, 0)}</dd>
-                  <dd className="text-xs text-fg-subtle tabular">baseline {formatEnergy(data.flexibleUnserved.baseline, 0)}</dd>
+                  <dd className="text-xs text-fg-subtle tabular">without GridWise {formatEnergy(data.flexibleUnserved.baseline, 0)}</dd>
                 </div>
               </dl>
               <p className="mt-3 text-xs leading-relaxed text-fg-subtle">
-                The trade-off is real: protecting critical load means shedding more flexible load than the baseline does.
+                The trade-off is honest: keeping essential buildings on means pausing more of the less urgent use.
               </p>
             </>
           ) : (
@@ -372,13 +372,13 @@ export function Blackout({ outage, hour, motion, onHour, view, onView }: { outag
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="font-mono text-4xl font-semibold tracking-tight tabular xl:text-5xl" style={{ color: inOutage ? '#ff9aa6' : '#f5ede3' }}>
                   {formatHour(hour)}
-                  {inOutage && <span className="ml-3 align-middle font-sans text-sm font-medium text-[#ff9aa6]">Grid outage</span>}
+                  {inOutage && <span className="ml-3 align-middle font-sans text-sm font-medium text-[#ff9aa6]">Blackout</span>}
                 </p>
                 <SegmentedControl label="Schedule shown in the outage scene" options={SCHEDULE_VIEWS} value={view} onChange={onView} />
               </div>
               <CampusRig data={twinHour(run, view, hour)} animate maxKw={maxFlowKw(run)} label={sceneLabel(run, view, hour)} className="mx-auto h-auto max-h-[62svh] w-full" />
-              <p className="landing-eyebrow text-[10px] text-fg-subtle">{run.scenario_name} · {view} · simulated</p>
-              {!motion && <HourScrubber hour={hour} onChange={onHour} markedHours={data?.outage ?? []} markedLabel="Grid outage" label="Hour shown in the outage scene" className="mt-4" />}
+              <p className="landing-eyebrow text-[10px] text-fg-subtle">{run.scenario_name} · {view === 'optimized' ? 'with GridWise' : 'without GridWise'} · simulated</p>
+              {!motion && <HourScrubber hour={hour} onChange={onHour} markedHours={data?.outage ?? []} markedLabel="Blackout" label="Hour shown in the outage scene" className="mt-4" />}
             </>
           )}
         </div>
@@ -416,10 +416,10 @@ export function PlatformEntry() {
             Enter the platform
             <ArrowRight aria-hidden size={22} className="transition-transform group-hover:translate-x-1" />
           </Link>
-          <p className="max-w-md text-[15px] leading-relaxed text-fg-muted">The same two scenarios are already solved, so every workspace opens instantly.</p>
+          <p className="max-w-md text-[15px] leading-relaxed text-fg-muted">Both scenarios are already planned, so every page opens instantly.</p>
         </div>
         <h2 id="platform-title" className="landing-display mt-24 max-w-3xl text-3xl font-bold text-fg sm:text-4xl">
-          Six workspaces. One optimized day.
+          Six ways to explore a smarter day.
         </h2>
         <ul className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {NAV_ITEMS.map((item, i) => {
@@ -455,8 +455,8 @@ export function LandingFooter() {
   return (
     <footer className="border-t border-white/5 bg-night py-10">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-5 text-xs leading-relaxed text-fg-subtle sm:px-8 md:flex-row md:items-center md:justify-between">
-        <p>GridWise · HackGlobal 2026. A simulated campus on synthetic data; no live telemetry, and GridWise controls no equipment.</p>
-        <p>Optimizer: SciPy MILP with HiGHS. Copilot: a rule-based explanation engine, not an AI model.</p>
+        <p>GridWise · HackGlobal 2026. A simulated example campus: not live data, and GridWise doesn’t control real equipment.</p>
+        <p>Plans are made by a mathematical optimizer. The Copilot answers with fixed rules, not an AI chatbot.</p>
       </div>
     </footer>
   )

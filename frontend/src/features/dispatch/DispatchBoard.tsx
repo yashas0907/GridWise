@@ -68,7 +68,7 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
   const tariffShade = (v: number) => (tMax - tMin < 1e-6 ? 0.35 : 0.15 + 0.75 * ((v - tMin) / (tMax - tMin)))
   const otherGrid = ['M', ...other.grid_import_kw.flatMap((v, h) => [`${x(h)},${ZERO - v * k}`, `${x(h + 1)},${ZERO - v * k}`])].join(' ').replace('M ', 'M')
   const shown = hover ?? hour
-  const otherLabel = view === 'optimized' ? 'Baseline' : 'Optimized'
+  const otherLabel = view === 'optimized' ? 'Without GridWise:' : 'With GridWise:'
   const pattern = (layer: Layer) => `${uid}-hatch-${layer.key}`
 
   function onKey(event: KeyboardEvent<HTMLDivElement>) {
@@ -86,7 +86,7 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
   const rows: Array<{ label: string; layer?: Layer; get: (sch: typeof s) => string }> = [
     ...SUPPLY.map((layer) => ({ label: layer.label, layer, get: (sch: typeof s) => formatPower(layer.values(sch)[shown]) })),
     ...USE.map((layer) => ({ label: layer.label, layer, get: (sch: typeof s) => formatPower(layer.values(sch)[shown]) })),
-    { label: 'Stored at end of hour', get: (sch: typeof s) => formatEnergy(sch.battery_soc_kwh[shown], 0) },
+    { label: 'In the battery, end of hour', get: (sch: typeof s) => formatEnergy(sch.battery_soc_kwh[shown], 0) },
   ]
 
   return (
@@ -95,7 +95,7 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold text-fg">{title}</h2>
           <p className="mt-1 max-w-prose text-sm text-fg-muted">
-            {description ?? `Every hour of the ${view} schedule: supply above the axis, use below. Hover or select an hour to inspect it.`}
+            {description ?? `Every hour, ${view === 'optimized' ? 'with' : 'without'} GridWise: where power came from above the line, what used it below. Hover or click an hour.`}
           </p>
         </div>
         {actions}
@@ -143,10 +143,10 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
                   kW
                 </text>
                 <text x={L + 6} y={BAL.top + 11} fontSize={10} fill={LABEL} >
-                  Supply
+                  Power in
                 </text>
                 <text x={L + 6} y={ZERO + BAL.half - 5} fontSize={10} fill={LABEL} >
-                  Use
+                  Power used
                 </text>
 
                 {/* Bars */}
@@ -186,7 +186,7 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
 
                 {/* Battery lane */}
                 <text x={L - 8} y={BAT.top + BAT.h / 2 + 4} textAnchor="end" fontSize={11} fill={LABEL}>
-                  Stored
+                  Battery
                 </text>
                 <rect x={L} y={BAT.top} width={W - L - R} height={BAT.h} fill="none" stroke={RULE} />
                 {[battery.min_soc_fraction, battery.max_soc_fraction].map((f) => (
@@ -211,7 +211,7 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
 
                 {/* Tariff lane */}
                 <text x={L - 8} y={TAR.top + 11} textAnchor="end" fontSize={11} fill={LABEL}>
-                  Tariff
+                  Price
                 </text>
                 {tariff.map((v, h) => (
                   <rect key={h} x={x(h) + 1} y={TAR.top} width={CW - 2} height={TAR.h} rx={1.5} fill="var(--color-energy-solar)" opacity={tariffShade(v)} />
@@ -249,9 +249,9 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
           <div className="mt-2 space-y-1.5 px-1 text-[11px] text-fg-subtle" aria-label="Dispatch board legend" role="group">
             {(
               [
-                ['Supply, above the axis', SUPPLY.filter((layer) => !layer.hatch)],
-                ['Use, below the axis', USE.filter((layer) => !layer.hatch)],
-                ['Not used or not delivered', [...SUPPLY, ...USE].filter((layer) => layer.hatch)],
+                ['Where power came from (above)', SUPPLY.filter((layer) => !layer.hatch)],
+                ['What used it (below)', USE.filter((layer) => !layer.hatch)],
+                ['Wasted or cut', [...SUPPLY, ...USE].filter((layer) => layer.hatch)],
               ] as const
             ).map(([heading, layers]) => (
               <div key={heading} className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -269,11 +269,11 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
             <ul className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <li className="inline-flex items-center gap-1.5">
                 <span aria-hidden className="h-0 w-4 border-t border-dashed border-fg" />
-                {otherLabel} grid import
+                {otherLabel} grid use
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-energy-solar/60" />
-                Tariff (brighter costs more)
+                Price (brighter costs more)
               </li>
             </ul>
           </div>
@@ -283,19 +283,19 @@ export function DispatchBoard({ run, view, hour, onHour, title = 'Dispatch board
           <p className="text-[13px] font-medium text-fg-subtle">{hover !== null && hover !== hour ? 'Hovered hour' : 'Selected hour'}</p>
           <p className="mt-1 font-mono text-2xl font-semibold text-fg tabular">{formatHourRange(shown)}</p>
           <p className={cn('mt-0.5 text-xs', grid.availability[shown] ? 'text-fg-subtle' : 'text-danger')}>
-            {grid.availability[shown] ? `Tariff ${formatInr(tariff[shown], 2)}/kWh` : 'Grid outage'}
+            {grid.availability[shown] ? `Price ${formatInr(tariff[shown], 2)}/kWh` : 'Blackout'}
           </p>
-          <table className="mt-3 w-full text-xs" aria-label={`Dispatch, ${formatHourRange(shown)}, both schedules`}>
+          <table className="mt-3 w-full text-xs" aria-label={`The hour ${formatHourRange(shown)}, with and without GridWise`}>
             <thead>
               <tr className="text-fg-subtle">
                 <th scope="col" className="pb-1.5 text-left font-normal">
                   kW
                 </th>
                 <th scope="col" className="pb-1.5 text-right font-normal">
-                  Baseline
+                  Without
                 </th>
                 <th scope="col" className="pb-1.5 text-right font-normal">
-                  Optimized
+                  With
                 </th>
               </tr>
             </thead>

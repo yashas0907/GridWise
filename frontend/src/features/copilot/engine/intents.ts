@@ -94,10 +94,11 @@ export function extractHour(text: string): number | undefined {
 }
 
 function extractView(text: string): ScheduleView | undefined {
-  const baseline = /\bbaseline\b/.test(text)
-  const optimized = /\boptimi[sz](ed|er|ation)\b/.test(text)
+  // The interface says "without GridWise" / "with GridWise" for the two schedules.
+  const baseline = /\b(baseline|without gridwise|simple rules)\b/.test(text)
+  const optimized = /\b(optimi[sz](ed|er|ation)|with gridwise)\b/.test(text)
   if (baseline && !optimized) return 'baseline'
-  if (/\boptimi[sz]ed (schedule|plan)\b/.test(text) && !baseline) return 'optimized'
+  if (/\b(optimi[sz]ed (schedule|plan)|gridwise plan)\b/.test(text) && !baseline) return 'optimized'
   return undefined
 }
 

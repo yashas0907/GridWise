@@ -28,7 +28,7 @@ export function HourRail({ run, hour, view }: { run: OptimizationRunResponse; ho
   const gridMax = Math.max(...run.baseline_schedule.grid_import_kw, ...run.optimized_schedule.grid_import_kw, 1)
   const peak = { optimized: run.optimized_metrics.peak_grid_demand_kw, baseline: run.baseline_metrics.peak_grid_demand_kw }
   const battery = h.optimized.battery
-  const label = (v: ScheduleView) => (v === 'optimized' ? 'Optimized' : 'Baseline')
+  const label = (v: ScheduleView) => (v === 'optimized' ? 'With GridWise' : 'Without GridWise')
 
   return (
     <div className="flex h-full flex-col gap-5 text-sm">
@@ -36,15 +36,15 @@ export function HourRail({ run, hour, view }: { run: OptimizationRunResponse; ho
         <p className="text-[13px] font-medium text-fg-subtle">Selected hour</p>
         <p className="mt-1 font-mono text-3xl font-semibold tracking-tight text-fg tabular">{formatHourRange(hour)}</p>
         <p className={cn('mt-1 text-xs', h.optimized.gridAvailable ? 'text-fg-subtle' : 'text-danger')}>
-          {h.optimized.gridAvailable ? `Tariff ₹${h.optimized.grid.tariffInrPerKwh?.toFixed(2) ?? '—'}/kWh · grid available` : 'Grid outage: the campus runs on solar and the battery'}
+          {h.optimized.gridAvailable ? `Power costs ₹${h.optimized.grid.tariffInrPerKwh?.toFixed(2) ?? '—'}/kWh · grid on` : 'Blackout: the campus runs on solar and the battery'}
         </p>
       </div>
 
-      <section aria-label="Grid import this hour">
+      <section aria-label="Power from the grid this hour">
         <h3 className="flex items-center justify-between text-xs text-fg-muted">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="size-1.5 rounded-full" style={{ background: paint(ENERGY_COLORS.grid) }} />
-            Grid import
+            From the grid
           </span>
           <span className="text-fg-subtle">tick: day’s peak</span>
         </h3>
@@ -52,7 +52,7 @@ export function HourRail({ run, hour, view }: { run: OptimizationRunResponse; ho
           {VIEWS.map((v) => (
             <div key={v} className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1">
               <dt className={cn('text-xs', v === view ? 'text-fg-muted' : 'text-fg-subtle')}>{label(v)}</dt>
-              <dd className="font-semibold text-fg tabular">{h[v].gridAvailable ? formatPower(h[v].grid.importKw) : 'Outage'}</dd>
+              <dd className="font-semibold text-fg tabular">{h[v].gridAvailable ? formatPower(h[v].grid.importKw) : 'Blackout'}</dd>
               <dd className="col-span-2">
                 <Bar value={h[v].grid.importKw} max={gridMax} color={v === 'optimized' ? paint('#b2d86b') : paint('#a99c94')} marker={peak[v]} />
               </dd>
@@ -64,7 +64,7 @@ export function HourRail({ run, hour, view }: { run: OptimizationRunResponse; ho
       <section aria-label="Battery this hour">
         <h3 className="flex items-center gap-1.5 text-xs text-fg-muted">
           <span aria-hidden className="size-1.5 rounded-full" style={{ background: paint(ENERGY_COLORS.battery) }} />
-          Battery, optimized
+          Battery, with GridWise
         </h3>
         <div className="mt-2 flex items-end gap-3">
           <div className="relative h-16 w-7 overflow-hidden rounded-[4px] border border-white/10 bg-white/[0.04]" aria-hidden>
@@ -74,15 +74,15 @@ export function HourRail({ run, hour, view }: { run: OptimizationRunResponse; ho
           </div>
           <div className="min-w-0 space-y-0.5">
             <p className="text-xl font-semibold text-fg tabular">
-              <span className="sr-only">State of charge at the end of the hour: </span>
+              <span className="sr-only">Battery level at the end of the hour: </span>
               {battery.socEndKwh === null ? '—' : formatPercent((100 * battery.socEndKwh) / battery.capacityKwh, 0)}
             </p>
             <p className="text-xs text-fg-muted tabular">
               {formatEnergy(battery.socEndKwh, 0)} ·{' '}
-              {battery.mode === 'charging' ? `charging ${formatPower(battery.chargeKw)}` : battery.mode === 'discharging' ? `discharging ${formatPower(battery.dischargeKw)}` : battery.mode}
+              {battery.mode === 'charging' ? `filling ${formatPower(battery.chargeKw)}` : battery.mode === 'discharging' ? `giving ${formatPower(battery.dischargeKw)}` : 'resting'}
             </p>
             <p className="text-[11px] text-fg-subtle tabular">
-              Baseline: {h.baseline.battery.mode === 'charging' ? `charging ${formatPower(h.baseline.battery.chargeKw)}` : h.baseline.battery.mode === 'discharging' ? `discharging ${formatPower(h.baseline.battery.dischargeKw)}` : h.baseline.battery.mode}
+              Without GridWise: {h.baseline.battery.mode === 'charging' ? `filling ${formatPower(h.baseline.battery.chargeKw)}` : h.baseline.battery.mode === 'discharging' ? `giving ${formatPower(h.baseline.battery.dischargeKw)}` : 'resting'}
             </p>
           </div>
         </div>
@@ -95,9 +95,9 @@ export function HourRail({ run, hour, view }: { run: OptimizationRunResponse; ho
           <dd className="text-[11px] text-fg-subtle tabular">of {formatPower(h[view].solar.availableKw)}</dd>
         </div>
         <div>
-          <dt className="text-[11px] text-fg-subtle">Campus demand</dt>
+          <dt className="text-[11px] text-fg-subtle">Campus needs</dt>
           <dd className="font-semibold text-fg tabular">{formatPower(h[view].totalDemandKw)}</dd>
-          <dd className="text-[11px] text-fg-subtle">buildings + EV</dd>
+          <dd className="text-[11px] text-fg-subtle">buildings + cars</dd>
         </div>
       </dl>
     </div>

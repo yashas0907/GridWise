@@ -143,7 +143,7 @@ describe('building the scenario', () => {
     expect(s.resilience).toMatchObject({ allow_load_shedding: false, critical_load_fraction: 0.5, unserved_critical_penalty_inr_per_kwh: 200 })
     expect(s.billing.demand_charge_inr_per_kw).toBe(40)
     expect(s.name).toBe('Studio: based on A - Normal campus day')
-    expect(s.description).toContain('Changed: Battery capacity.')
+    expect(s.description).toContain('Changed: Battery size.')
   })
 })
 
@@ -236,7 +236,7 @@ describe('the URL form of a draft', () => {
     const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
     const result = decodeOverrides(encode({ batteryCapacity: 99999, gridLimit: 450, colour: 'red', outageHours: [18, 18, 30], loadShedding: 'yes' }))
     expect(result.overrides).toEqual({ gridLimit: 450 })
-    expect(result.rejected).toEqual(['Battery capacity', 'colour', 'Grid outage hours', 'Allow load shedding'])
+    expect(result.rejected).toEqual(['Battery size', 'colour', 'Blackout hours', 'Allow pausing power when short'])
     expect(decodeOverrides('%%%not-base64').rejected).toEqual(['the changes in this link could not be read'])
     expect(decodeOverrides(encode([1, 2])).rejected).toHaveLength(1)
     expect(decodeOverrides(null)).toEqual({ overrides: {}, rejected: [] })
@@ -246,10 +246,10 @@ describe('the URL form of a draft', () => {
 describe('input summary', () => {
   it('reports sums of the inputs only', () => {
     const facts = Object.fromEntries(inputSummary(buildScenario(presetA, draft({ batteryCapacity: 1000 }), 'A', [])).map((f) => [f.label, f.value]))
-    expect(facts['Building demand over the day']).toBe('4,800 kWh')
-    expect(facts['Solar available over the day']).toBe('1,200 kWh')
+    expect(facts['Buildings need over the day']).toBe('4,800 kWh')
+    expect(facts['Solar over the day']).toBe('1,200 kWh')
     expect(facts['Usable battery energy']).toBe('800 kWh') // 1000 x (0.9 - 0.1)
-    expect(facts['Grid outage']).toBe('None')
+    expect(facts['Blackout']).toBe('None')
   })
 })
 
@@ -259,18 +259,18 @@ describe('results', () => {
 
   it('compares the custom run with its base run, both optimized', () => {
     const rows = Object.fromEntries(impactRows(outage, normal).map((row) => [row.label, row]))
-    expect(rows['Total billed cost']).toMatchObject({ base: '₹28,000', custom: '₹28,600', change: { verdict: 'worsened' } })
-    expect(rows['Peak grid demand'].change.verdict).toBe('improved')
-    expect(rows['Battery cycles'].change.verdict).toBe('neutral')
-    expect(rows['Solar share of supply']).toMatchObject({ display: 'absolute' })
-    expect(rows['Solar share of supply'].formatChange(1)).toBe('1.0 pp')
+    expect(rows['Electricity bill']).toMatchObject({ base: '₹28,000', custom: '₹28,600', change: { verdict: 'worsened' } })
+    expect(rows['Peak grid use'].change.verdict).toBe('improved')
+    expect(rows['Battery use'].change.verdict).toBe('neutral')
+    expect(rows['Powered by solar']).toMatchObject({ display: 'absolute' })
+    expect(rows['Powered by solar'].formatChange(1)).toBe('1.0 pts')
   })
 
   it('lists further metrics with the backend’s comparisons', () => {
     const rows = Object.fromEntries(detailRows({ ...outage, baseline_metrics: { ...outage.baseline_metrics, total_grid_import_kwh: 100, solar_utilized_kwh: 1, solar_curtailed_kwh: 0, energy_cost_inr: 1, demand_charge_inr: 1, battery_wear_cost_inr: 1, ev_energy_delivered_kwh: 120 }, optimized_metrics: { ...outage.optimized_metrics, total_grid_import_kwh: 90, solar_utilized_kwh: 1, solar_curtailed_kwh: 0, energy_cost_inr: 1, demand_charge_inr: 1, battery_wear_cost_inr: 1, ev_energy_delivered_kwh: 120 }, improvement: { ...outage.improvement, grid_import_kwh: { baseline: 100, optimized: 90, absolute_change: -10, improvement_percent: 10, verdict: 'improved' }, solar_utilized_kwh: { baseline: 1, optimized: 1, absolute_change: 0, improvement_percent: 0, verdict: 'unchanged' }, energy_cost_inr: { baseline: 1, optimized: 1, absolute_change: 0, improvement_percent: 0, verdict: 'unchanged' }, demand_charge_inr: { baseline: 1, optimized: 1, absolute_change: 0, improvement_percent: 0, verdict: 'unchanged' }, battery_wear_cost_inr: { baseline: 1, optimized: 1, absolute_change: 0, improvement_percent: 0, verdict: 'unchanged' } } } as OptimizationRunResponse).map((row) => [row.label, row]))
-    expect(rows['Grid import']).toMatchObject({ baseline: '100 kWh', optimized: '90 kWh', comparison: { verdict: 'improved' } })
-    expect(rows['Solar curtailed'].comparison).toBeNull()
-    expect(rows['EV energy delivered'].comparison).toBeNull()
+    expect(rows['From the grid']).toMatchObject({ baseline: '100 kWh', optimized: '90 kWh', comparison: { verdict: 'improved' } })
+    expect(rows['Solar wasted'].comparison).toBeNull()
+    expect(rows['Charge given to cars'].comparison).toBeNull()
   })
 })
 
@@ -280,27 +280,27 @@ describe('schedule-based explanation', () => {
   it('states only what the schedule values support', () => {
     const text = explainSchedule(run)
     // Peak 300 -> 283.3 kW in the fixture.
-    expect(text[0]).toBe('Peak grid demand fell from 300.0 kW in the baseline to 283.3 kW in the optimized schedule.')
+    expect(text[0]).toBe('Peak grid use fell from 300.0 kW without GridWise to 283.3 kW with it.')
     // Optimized: discharges 90+90+70 = 250 kWh in 18-20 at ₹10; recharges 250 kWh in 21-23 at ₹10/₹6/₹6.
-    const battery = text.find((s) => s.startsWith('The battery charged'))!
-    expect(battery).toContain('charged 250 kWh in 21:00–24:00 at an average tariff of ₹7.33/kWh')
-    expect(battery).toContain('discharged 250 kWh in 18:00–21:00 at an average of ₹10.00/kWh')
-    expect(battery).toContain('cheaper hours')
-    expect(text.some((s) => s.includes('350.0 kWh of flexible demand is shed'))).toBe(true)
-    expect(text.some((s) => s.includes('critical demand is not served'))).toBe(false)
+    const battery = text.find((s) => s.startsWith('The battery filled'))!
+    expect(battery).toContain('filled up with 250 kWh during 21:00–24:00, when power cost ₹7.33/kWh on average')
+    expect(battery).toContain('gave back 250 kWh during 18:00–21:00, when it cost ₹10.00/kWh')
+    expect(battery).toContain('bought cheap')
+    expect(text.some((s) => s.includes('350.0 kWh of less urgent use is paused'))).toBe(true)
+    expect(text.some((s) => s.includes('Essential buildings lose'))).toBe(false)
   })
 
   it('says "same" for solver noise, and nothing about cheaper hours when it is not true', () => {
     const noisy = makeResilienceRun('normal')
-    expect(explainSchedule(noisy)[0]).toBe('Peak grid demand is the same in both schedules: 300.0 kW.')
-    expect(explainSchedule(noisy)).toContain('The optimized schedule does not use the battery.')
+    expect(explainSchedule(noisy)[0]).toBe('Peak grid use is the same with and without GridWise: 300.0 kW.')
+    expect(explainSchedule(noisy)).toContain('The GridWise plan does not use the battery.')
     const flatTariff = { ...run, scenario: { ...run.scenario, tariff_inr_per_kwh: run.scenario.tariff_inr_per_kwh.map(() => 8) } } as OptimizationRunResponse
-    expect(explainSchedule(flatTariff).find((s) => s.startsWith('The battery charged'))).not.toContain('cheaper hours')
+    expect(explainSchedule(flatTariff).find((s) => s.startsWith('The battery filled'))).not.toContain('bought cheap')
   })
 
   it('warns when the baseline is not a valid reference', () => {
     const broken = { ...run, baseline_feasible: false, baseline_violations: ['grid import above the grid limit'] } as OptimizationRunResponse
-    expect(explainSchedule(broken).at(-1)).toBe('The baseline breaks 1 constraint, so every comparison above is against an infeasible reference, not a saving.')
+    expect(explainSchedule(broken).at(-1)).toBe('Without GridWise, the campus breaks 1 limit, so the comparisons above are not real savings.')
   })
 
   it('opens the hour view on the first outage hour, or midday', () => {

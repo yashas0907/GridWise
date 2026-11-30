@@ -104,7 +104,7 @@ describe('day markers', () => {
 describe('node cards', () => {
   it('dim the grid and badge the outage', () => {
     const card = cardModel('grid', twinHour(run, 'optimized', 18), false)
-    expect(card).toMatchObject({ dimmed: true, badge: { text: 'Outage', tone: 'danger' } })
+    expect(card).toMatchObject({ dimmed: true, badge: { text: 'Blackout', tone: 'danger' } })
     expect(card.lines[0]).toMatchObject({ text: 'Disconnected', tone: 'danger' })
   })
   it('split load bars into served and unserved shares', () => {
@@ -112,13 +112,13 @@ describe('node cards', () => {
     expect(card.bar?.[0].fraction).toBeCloseTo(50 / 70)
     expect(card.bar?.[1]).toMatchObject({ color: ENERGY_COLORS.unservedCritical })
     expect(card.bar?.[1].fraction).toBeCloseTo(20 / 70)
-    expect(card.lines[1]).toMatchObject({ text: 'Unserved 20.0 kW', tone: 'danger' })
+    expect(card.lines[1]).toMatchObject({ text: 'Without power: 20.0 kW', tone: 'danger' })
   })
   it('show battery SOC against its limits', () => {
     const card = cardModel('battery', twinHour(run, 'optimized', 18), true)
     // 160 of 500 kWh stored after discharging 90 kW.
     expect(card.value).toBe('32%')
-    expect(card.lines.map((l) => l.text)).toEqual(['160 kWh', 'Discharging', '90.0 kW'])
+    expect(card.lines.map((l) => l.text)).toEqual(['160 kWh', 'Giving power', '90.0 kW'])
     expect(card.ticks).toEqual([0, 0.9])
   })
 })

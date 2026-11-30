@@ -509,7 +509,7 @@ export function CampusRig({ data, maxKw, animate, layout = 'wide', clock, select
       data-camera={focus && selected ? selected : 'site'}
       className={className}
       role={interactive ? 'group' : 'img'}
-      aria-label={interactive && data ? `Campus energy flows, ${formatHourRange(data.hour)}, ${data.view} schedule` : label}
+      aria-label={interactive && data ? `Campus energy flows, ${formatHourRange(data.hour)}, ${data.view === 'optimized' ? 'with' : 'without'} GridWise` : label}
       data-layout={layout}
       preserveAspectRatio="xMidYMid meet"
     >
@@ -530,8 +530,8 @@ export function CampusRig({ data, maxKw, animate, layout = 'wide', clock, select
       </defs>
       {interactive && data && (
         <desc>
-          {`Isometric campus: the substation, solar field and battery yard supply the switchyard; the switchyard supplies the critical and flexible building groups and the EV hub. ` +
-            (data.gridAvailable ? '' : 'The grid is in an outage this hour. ') +
+          {`Isometric campus: the substation, solar field and battery yard supply the switchyard; the switchyard supplies the essential and flexible buildings and the EV chargers. ` +
+            (data.gridAvailable ? '' : 'There is a blackout this hour. ') +
             'Cable width and animation speed follow power.'}
         </desc>
       )}
@@ -604,7 +604,7 @@ export function CampusRig({ data, maxKw, animate, layout = 'wide', clock, select
         NODE_ORDER.map((id) => {
           const summary =
             id === 'bus'
-              ? `Campus bus: ${formatPower(data!.bus.supplyKw)} in and out. Show the energy balance`
+              ? `Power hub: ${formatPower(data!.bus.supplyKw)} in and out. Show the energy balance`
               : `${cardModel(id, data!, false).summary}. Show details`
           return <NodeHit key={id} id={id} label={summary} selected={selected === id} onSelect={onSelect!} dimmed={id === 'grid' ? !data!.gridAvailable : undefined} />
         })}
@@ -630,7 +630,7 @@ function RigTags({ data }: { data: TwinHour }) {
         const card = cardModel(id, data, true)
         return <Tag key={id} at={TAGS[id]} title={card.title} value={card.value} tone={tone[id]} badge={card.badge} />
       })}
-      <Tag at={TAGS.bus} title={formatHourRange(data.hour)} value={`Bus ${formatPower(data.bus.supplyKw)}`} tone={paint(VOLT)} />
+      <Tag at={TAGS.bus} title={formatHourRange(data.hour)} value={`Hub ${formatPower(data.bus.supplyKw)}`} tone={paint(VOLT)} />
     </g>
   )
 }

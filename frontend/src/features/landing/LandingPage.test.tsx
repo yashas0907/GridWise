@@ -48,7 +48,7 @@ describe('landing page', () => {
     renderAt('/')
     expect(await screen.findByRole('heading', { level: 1, name: /campus energy/ }, PAGE)).toBeTruthy()
     // Results arrive from the backend runs, not from the page.
-    expect(await screen.findByText('Night: the grid carries the campus', {}, PAGE)).toBeTruthy()
+    expect(await screen.findByText('Night: the grid powers the campus', {}, PAGE)).toBeTruthy()
     expect(screen.getAllByRole('link', { name: /Enter the platform/ })[0].getAttribute('href')).toBe('/command')
     expect([...new Set(runBodies(fetchMock))].sort()).toEqual(['{"preset":"extended_grid_failure"}', '{"preset":"normal_day"}'])
   })
@@ -56,11 +56,11 @@ describe('landing page', () => {
   it('labels everything as simulated and makes no AI or live-data claim', async () => {
     backend()
     renderAt('/')
-    await screen.findByText('Night: the grid carries the campus', {}, PAGE)
+    await screen.findByText('Night: the grid powers the campus', {}, PAGE)
     const text = document.body.textContent ?? ''
-    expect(text).toMatch(/Synthetic campus data/)
-    expect(text).toMatch(/No live telemetry/)
-    expect(text).toMatch(/not an AI model/)
+    expect(text).toMatch(/Example campus data/)
+    expect(text).toMatch(/Not live data/)
+    expect(text).toMatch(/not an AI chatbot/)
     expect(text).not.toMatch(/\bAI-powered\b|\breal-time\b|live data from/i)
   })
 
@@ -77,7 +77,7 @@ describe('landing page', () => {
   it('offers hour controls instead of scroll scenes without wide-screen motion', async () => {
     backend()
     renderAt('/')
-    await screen.findByText('Night: the grid carries the campus', {}, PAGE)
+    await screen.findByText('Night: the grid powers the campus', {}, PAGE)
     expect(await screen.findByText('Choose an hour to see the plan.', { exact: false }, PAGE)).toBeTruthy()
     expect(screen.getAllByText('Hour shown in the story').length + screen.getAllByText('Hour shown in the outage scene').length).toBeGreaterThan(0)
   })
@@ -85,7 +85,7 @@ describe('landing page', () => {
   it('lists all six workspaces', async () => {
     backend()
     renderAt('/')
-    const platform = (await screen.findByRole('heading', { name: /Six workspaces/ }, PAGE)).closest('section')!
+    const platform = (await screen.findByRole('heading', { name: /Six ways to explore/ }, PAGE)).closest('section')!
     for (const name of ['Command Center', 'Digital Twin', 'Optimization Studio', 'Resilience Center', 'Analytics', 'Copilot']) {
       expect(within(platform).getByRole('link', { name: new RegExp(name) })).toBeTruthy()
     }

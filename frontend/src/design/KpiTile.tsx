@@ -55,6 +55,7 @@ export function KpiTile({ label, value, unit, caption, delta, assumption, meter,
 }
 
 const STRIP_COLUMNS = {
+  3: 'sm:grid-cols-3',
   4: 'sm:grid-cols-2 xl:grid-cols-4',
   // Five tiles: give the first one two columns below xl so no row has an empty cell.
   5: 'sm:grid-cols-2 xl:grid-cols-5',

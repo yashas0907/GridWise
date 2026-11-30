@@ -12,12 +12,12 @@ import { OutageTimeline } from './OutageTimeline'
 
 const STEP_MS = 1400
 const VIEWS: Array<{ value: ScheduleView; label: string }> = [
-  { value: 'baseline', label: 'Baseline' },
-  { value: 'optimized', label: 'Optimized' },
+  { value: 'baseline', label: 'Without GridWise' },
+  { value: 'optimized', label: 'With GridWise' },
 ]
 const TITLES: Record<ScheduleView, { title: string; note: string }> = {
-  baseline: { title: 'Baseline', note: 'rule-based, reacts hour by hour' },
-  optimized: { title: 'Optimized', note: 'planned for the whole day' },
+  baseline: { title: 'Without GridWise', note: 'simple rules, reacts as it happens' },
+  optimized: { title: 'With GridWise', note: 'planned for the whole day' },
 }
 const PHASE_TONE = {
   normal: 'border-line text-fg-muted',
@@ -82,15 +82,15 @@ function CampusPane({ run, view, hour, maxKw, animate, wide }: { run: Optimizati
         maxKw={maxKw}
         animate={animate}
         layout="narrow"
-        label={`${TITLES[view].title} schedule campus, ${formatHourRange(hour)}. ${response}`}
+        label={`Campus ${TITLES[view].title.toLowerCase()}, ${formatHourRange(hour)}. ${response}`}
         className={cn('block h-auto w-full', wide && 'max-h-[340px]')}
       />
       <div className="space-y-3 px-4 pb-4 sm:px-5">
         <p className="min-h-[2.5rem] text-sm leading-snug text-fg-muted">{response}</p>
         <dl className="grid grid-cols-3 gap-3 border-t border-line pt-3">
-          <Stat label="Critical served" value={pct(data.critical.servedPercent)} tone={(data.critical.unservedKw ?? 0) > 0.05 ? 'danger' : undefined} />
-          <Stat label="Flexible served" value={pct(data.flexible.servedPercent)} tone={(data.flexible.unservedKw ?? 0) > 0.05 ? 'warn' : undefined} />
-          <Stat label="Battery stored" value={soc === null ? '—' : formatPercent(soc, 0)} />
+          <Stat label="Essential powered" value={pct(data.critical.servedPercent)} tone={(data.critical.unservedKw ?? 0) > 0.05 ? 'danger' : undefined} />
+          <Stat label="Flexible powered" value={pct(data.flexible.servedPercent)} tone={(data.flexible.unservedKw ?? 0) > 0.05 ? 'warn' : undefined} />
+          <Stat label="Battery level" value={soc === null ? '—' : formatPercent(soc, 0)} />
         </dl>
       </div>
     </figure>
@@ -112,12 +112,12 @@ export function OutageSequence({ run, hour, setHour, view, setView }: { run: Opt
   const shown: ScheduleView[] = wide ? ['baseline', 'optimized'] : [view]
 
   return (
-    <section aria-label="Outage sequence" className="min-w-0 viewport overflow-hidden rounded-hero border border-line bg-night">
+    <section aria-label="Blackout, step by step" className="min-w-0 viewport overflow-hidden rounded-hero border border-line bg-night">
       <header className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-fg">Outage sequence</h2>
+          <h2 className="text-[15px] font-semibold text-fg">The blackout, step by step</h2>
           <p className="mt-1 max-w-prose text-sm text-fg-muted">
-            The same hour on both schedules. {hours.length > 0 ? 'Play steps through the outage hour by hour.' : 'The grid stays available all day in this scenario.'} Simulated, not telemetry.
+            The same hour, without and with GridWise. {hours.length > 0 ? 'Press Play to watch the blackout hour by hour.' : 'There is no blackout in this scenario.'} Simulated, not live.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -158,18 +158,18 @@ export function OutageSequence({ run, hour, setHour, view, setView }: { run: Opt
             </button>
           </div>
         </div>
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Outage timeline, scrolls sideways on small screens">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Blackout timeline, scrolls sideways on small screens">
           <div className="min-w-[620px]">
             <OutageTimeline run={run} hour={hour} onHour={setHour} />
           </div>
         </div>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-subtle" aria-label="Timeline legend">
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 bg-volt" />Optimized stored energy</li>
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0 w-4 border-t border-dashed border-[color:var(--chart-baseline)]" />Baseline stored energy</li>
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-energy-critical/80" />Share served</li>
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-danger" />Critical not served</li>
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-energy-unserved-flexible" />Flexible shed</li>
-          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-danger/20" />Grid outage</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 bg-volt" />Battery, with GridWise</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0 w-4 border-t border-dashed border-[color:var(--chart-baseline)]" />Battery, without GridWise</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-energy-critical/80" />Share powered</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-danger" />Essential power lost</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-energy-unserved-flexible" />Flexible use paused</li>
+          <li className="inline-flex items-center gap-1.5"><span aria-hidden className="h-2.5 w-3 rounded-[2px] bg-danger/20" />Blackout</li>
         </ul>
       </div>
     </section>

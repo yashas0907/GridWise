@@ -11,9 +11,9 @@ const TONE = {
 } as const
 
 const VERDICT_TEXT = {
-  improved: 'better than baseline',
-  worsened: 'worse than baseline',
-  unchanged: 'same as baseline',
+  improved: 'better than without GridWise',
+  worsened: 'worse than without GridWise',
+  unchanged: 'same as without GridWise',
 } as const
 
 interface DeltaBadgeProps {
@@ -53,7 +53,7 @@ export function DeltaBadge({ comparison, formatAbsolute, display = 'percent', cl
         TONE[verdict],
         className,
       )}
-      aria-label={same ? 'Same as baseline' : `${text}, ${VERDICT_TEXT[verdict]}`}
+      aria-label={same ? 'Same as without GridWise' : `${text}, ${VERDICT_TEXT[verdict]}`}
       data-verdict={verdict}
     >
       <Icon aria-hidden size={13} strokeWidth={2.25} />

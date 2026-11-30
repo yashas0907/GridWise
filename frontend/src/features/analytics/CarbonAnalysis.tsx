@@ -7,7 +7,7 @@ import { ChartSlot, MoreDetail } from './AnalyticsParts'
 import { carbonCheck, hourlyCostAndCarbon, SCHEDULES, shownVerdict } from './analyticsModel'
 import { CheckLine } from './CostBreakdown'
 
-const LABEL: Record<ScheduleView, string> = { baseline: 'Baseline', optimized: 'Optimized' }
+const LABEL: Record<ScheduleView, string> = { baseline: 'Without GridWise', optimized: 'With GridWise' }
 const WORD = { improved: 'Better', worsened: 'Worse', unchanged: 'Same', neutral: 'No verdict', unavailable: 'Unavailable' } as const
 
 /** Emissions from grid imports, hour by hour, with the scenario's own carbon intensity. */
@@ -46,18 +46,18 @@ export function CarbonAnalysis({ run, view, hour, onHour }: { run: OptimizationR
         Carbon change, optimized against baseline: <DeltaBadge comparison={comparison} />
         <span className="text-xs text-fg-subtle">{WORD[shownVerdict(comparison)]}</span>
         <span className="text-xs text-fg-subtle">
-          All emissions here come from grid imports: solar and the battery add none in this model.
+          All the carbon here comes from grid power: solar and the battery add none.
         </span>
       </p>
 
       <MoreDetail label="Emissions hour by hour, with the check against the backend total">
-      <Panel title="Emissions by hour" description="Grid import × grid carbon intensity × 1 h, for both schedules, with the hourly intensity (dashed, right axis).">
+      <Panel title="Emissions by hour" description="Grid power × carbon per kWh × 1 h, with and without GridWise, with the hourly intensity (dashed, right axis).">
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, var(--chart-baseline) 0 2px, transparent 2px 5px)' }} /> Baseline emissions, kg (hatched)
+            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, var(--chart-baseline) 0 2px, transparent 2px 5px)' }} /> Without GridWise, kg (striped)
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3.5 rounded-[2px]" style={{ backgroundColor: ENERGY_COLORS.grid }} /> Optimized emissions, kg
+            <span aria-hidden className="h-3 w-3.5 rounded-[2px]" style={{ backgroundColor: ENERGY_COLORS.grid }} /> With GridWise, kg
           </li>
           <li className="inline-flex items-center gap-1.5">
             <span aria-hidden className="h-0.5 w-4 border-t-2 border-dashed" style={{ borderColor: ENERGY_COLORS.solar }} /> Grid carbon intensity, kg/kWh
@@ -72,10 +72,10 @@ export function CarbonAnalysis({ run, view, hour, onHour }: { run: OptimizationR
         <details className="mt-3">
           <summary className="cursor-pointer text-sm text-accent hover:underline">Show emissions by hour as a table</summary>
           <div tabIndex={0} role="region" aria-label="Emissions by hour, scrollable" className="mt-2 max-w-full overflow-x-auto">
-            <table className="w-full min-w-[520px] text-xs" aria-label="Emissions by hour, both schedules">
+            <table className="w-full min-w-[520px] text-xs" aria-label="Emissions by hour, with and without GridWise">
               <thead className="text-fg-subtle">
                 <tr>
-                  {['Hour', 'Intensity (kg/kWh)', 'Baseline grid (kW)', 'Baseline (kg)', 'Optimized grid (kW)', 'Optimized (kg)'].map((h) => (
+                  {['Hour', 'Carbon per kWh (kg)', 'Grid without (kW)', 'Carbon without (kg)', 'Grid with GridWise (kW)', 'Carbon with (kg)'].map((h) => (
                     <th key={h} scope="col" className="px-2 py-1.5 text-right font-normal first:text-left">
                       {h}
                     </th>

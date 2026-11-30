@@ -26,7 +26,7 @@ function LoadTooltip({ row }: { row: LoadServiceRow | undefined }) {
     <div className="rounded-control border border-line-strong bg-surface-700 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 font-medium text-fg tabular">
         {formatHourRange(row.hour)}
-        {!row.gridAvailable && <span className="ml-2 text-danger">Grid outage</span>}
+        {!row.gridAvailable && <span className="ml-2 text-danger">Blackout</span>}
       </p>
       {LOAD_SERIES.map((series) => (
         <p key={series.key} className="flex items-center justify-between gap-4 text-fg-muted">
@@ -139,8 +139,8 @@ export function CriticalShortfallStrip({
 }) {
   const rowsFor = (view: ScheduleView) => loadServiceRows(run, view)
   const views: Array<[ScheduleView, string]> = [
-    ['baseline', 'Baseline'],
-    ['optimized', 'Optimized'],
+    ['baseline', 'Without'],
+    ['optimized', 'With'],
   ]
   const max = Math.max(
     ...views.flatMap(([view]) => rowsFor(view).map((row) => row.criticalUnserved)),
@@ -149,14 +149,14 @@ export function CriticalShortfallStrip({
 
   return (
     <div className="space-y-1.5">
-      <p className="text-xs text-fg-muted">Critical load unserved, by hour</p>
+      <p className="text-xs text-fg-muted">Essential power lost, by hour (without / with GridWise)</p>
       {views.map(([view, label]) => (
         <div key={view} className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-2">
           <span className="text-xs text-fg-subtle">{label}</span>
-          <ol className="grid grid-cols-24 gap-0.5" aria-label={`${label}: critical load unserved by hour`}>
+          <ol className="grid grid-cols-24 gap-0.5" aria-label={`${label} GridWise: essential power lost by hour`}>
             {rowsFor(view).map((row) => {
               const share = max > 0 ? row.criticalUnserved / max : 0
-              const text = `${formatHourRange(row.hour)}: ${formatPower(row.criticalUnserved)} critical unserved`
+              const text = `${formatHourRange(row.hour)}: ${formatPower(row.criticalUnserved)} essential power lost`
               return (
                 <li key={row.hour}>
                   <button

@@ -20,7 +20,7 @@ describe('outage sequence helpers', () => {
   it('names the phase of the grid from the scenario', () => {
     expect(outagePhase(run, down[0] - 1).phase).toBe('normal')
     expect(outagePhase(run, down[0])).toEqual({ phase: 'failure', headline: `Grid fails at ${String(down[0]).padStart(2, '0')}:00` })
-    expect(outagePhase(run, down[1]).headline).toBe(`Grid still down: hour 2 of ${down.length}`)
+    expect(outagePhase(run, down[1]).headline).toBe(`Blackout: hour 2 of ${down.length}`)
     const after = down[down.length - 1] + 1
     if (after <= 23) expect(outagePhase(run, after).phase).toBe('restored')
   })
@@ -30,8 +30,8 @@ describe('outage sequence helpers', () => {
     for (const view of ['baseline', 'optimized'] as const) {
       const s = view === 'optimized' ? run.optimized_schedule : run.baseline_schedule
       const text = scheduleResponse(run, view, h)
-      if (s.battery_discharge_kw[h] > 0.05) expect(text).toMatch(/^Battery discharges/)
-      expect(text).toMatch(s.critical_unserved_kw[h] > 0.05 ? /of critical load not served/ : /Critical load fully served/)
+      if (s.battery_discharge_kw[h] > 0.05) expect(text).toMatch(/^Battery gives/)
+      expect(text).toMatch(s.critical_unserved_kw[h] > 0.05 ? /of essential power lost/ : /Essential buildings fully powered/)
     }
   })
 })

@@ -37,7 +37,9 @@ export function ExportPanel({ presetId, run, matrix, matrixComplete }: { presetI
         </button>
       </div>
       {!matrixComplete && <p className="text-xs text-fg-subtle">The matrix export becomes available when all five presets have results.</p>}
-      <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-fg-subtle">
+      <details className="text-xs text-fg-subtle">
+        <summary className="cursor-pointer select-none font-medium text-fg-muted hover:text-fg">About these files</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
         <li>CSV files keep the backend’s full numeric precision. Missing values are left empty, never written as 0.</li>
         <li>
           Every row says <span className="font-mono">data_source=simulated</span>. <span className="font-mono">exported_at_browser_time</span> is when
@@ -49,6 +51,7 @@ export function ExportPanel({ presetId, run, matrix, matrixComplete }: { presetI
         </li>
         <li>The JSON file is the selected preset’s response as received. The PDF is produced by your browser’s print dialog.</li>
       </ul>
+      </details>
     </div>
   )
 }

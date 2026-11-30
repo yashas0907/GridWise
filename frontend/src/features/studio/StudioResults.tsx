@@ -2,7 +2,7 @@ import { CircleExclamationPoint, FlaskConical, ScrollText, TriangleExclamationPo
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ApiError } from '../../api/errors'
 import type { OptimizationRunResponse } from '../../api/types'
-import { DeltaBadge, EmptyState, ErrorPanel, Panel, SegmentedControl, Skeleton, SolverStatusPill, StatusPill } from '../../design'
+import { DeltaBadge, EmptyState, ErrorPanel, MoreDetails, Panel, SegmentedControl, Skeleton, SolverStatusPill, StatusPill } from '../../design'
 import { formatDuration } from '../../domain/format'
 import type { ScheduleView } from '../../domain/resilience'
 import { DispatchBoard } from '../dispatch/DispatchBoard'
@@ -43,10 +43,10 @@ interface StudioResultsProps {
 function Limits() {
   return (
     <ul className="mt-3 list-disc space-y-1 pl-5 text-left text-xs leading-relaxed text-fg-subtle">
-      <li>Flexible load can be shed, not shifted to other hours.</li>
+      <li>Less urgent use can be paused, but not moved to other hours.</li>
       <li>No grid export, no hourly critical share, and no end-of-day battery target other than “at least the starting charge”.</li>
-      <li>One simulated day on synthetic data: no live telemetry, no solver progress, no saved run history.</li>
-      <li>Custom runs stay in the Studio; the Digital Twin and Resilience Center show the presets only.</li>
+      <li>One simulated day on an example campus: no live data, and runs are not saved.</li>
+      <li>Your runs stay in the Studio; the other pages show the five built-in scenarios.</li>
     </ul>
   )
 }
@@ -56,12 +56,12 @@ function Header({ submission, run, upToDate }: { submission: Submission; run: Op
     <section aria-label="Run details" className="rounded-panel border border-line bg-surface-900 px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-fg-subtle">Results for</p>
+          <p className="text-xs text-fg-subtle">Plan for</p>
           <h2 className="text-[15px] font-semibold text-fg">{run.scenario_name}</h2>
           <p className="mt-1 text-xs text-fg-muted">
-            Base: {STUDIO_BASES[submission.baseId].label}.{' '}
+            Started from: {STUDIO_BASES[submission.baseId].label}.{' '}
             {submission.changes.length === 0
-              ? 'No inputs changed: this is the base scenario’s own result.'
+              ? 'Nothing changed: this is the starting scenario as it is.'
               : `${submission.changes.length} ${submission.changes.length === 1 ? 'input' : 'inputs'} changed: ${submission.changes.map((key) => SPEC_BY_KEY[key].label).join(', ')}.`}
           </p>
         </div>
@@ -87,16 +87,16 @@ function InfeasibleBaseline({ run }: { run: OptimizationRunResponse }) {
   return (
     <section
       role="alert"
-      aria-label="Baseline is not a valid reference"
+      aria-label="The no-GridWise comparison is not valid"
       className="rounded-panel border border-danger/40 bg-danger/5 px-5 py-4 text-sm"
     >
       <p className="flex items-center gap-2 font-semibold text-danger">
         <TriangleExclamationPoint aria-hidden size={16} />
-        The baseline is infeasible: every comparison below is against an infeasible reference
+        Without GridWise, this campus breaks its limits, so the comparisons below are not real savings
       </p>
       <p className="mt-1 text-fg-muted">
-        The rule-based baseline does not obey every constraint (for example the grid import limit), so the differences are not savings.
-        The optimized schedule itself passed all validation checks.
+        The simple rules ignore some limits (for example how much the grid can supply), so the differences are not savings. The
+        GridWise plan itself passed every check.
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-fg-muted">
         {notes.map((note) => (
@@ -113,22 +113,22 @@ function DetailTable({ run }: { run: OptimizationRunResponse }) {
       title="More results"
       description={
         run.baseline_feasible
-          ? 'Baseline against optimized for the same scenario. Badges use the backend’s own comparisons.'
-          : 'Baseline against optimized for the same scenario. The baseline breaks a constraint, so these differences are not savings.'
+          ? 'Without and with GridWise, for the same scenario.'
+          : 'Without and with GridWise. Without GridWise a limit is broken, so these differences are not savings.'
       }
     >
       <div tabIndex={0} role="region" aria-label="Further results, scrollable" className="overflow-x-auto">
-        <table className="w-full text-sm" aria-label="Further results, baseline against optimized">
+        <table className="w-full text-sm" aria-label="More results, without and with GridWise">
           <thead>
             <tr className="text-xs text-fg-subtle">
               <th scope="col" className="py-1.5 pr-3 text-left font-normal">
-                Metric
+                What
               </th>
               <th scope="col" className="px-3 py-1.5 text-right font-normal">
-                Baseline
+                Without
               </th>
               <th scope="col" className="px-3 py-1.5 text-right font-normal">
-                Optimized
+                With GridWise
               </th>
               <th scope="col" className="py-1.5 pl-3 text-right font-normal">
                 Change
@@ -163,11 +163,11 @@ function DetailTable({ run }: { run: OptimizationRunResponse }) {
 function Impact({ result, base, baseLabel }: { result: OptimizationRunResponse; base: RunResult; baseLabel: string }) {
   return (
     <Panel
-      title="Your changes against the base scenario"
-      description={`What your edits change: your scenario against “${baseLabel}”, both optimized, in two separate backend runs. Not the optimizer’s saving, which is shown above.`}
+      title="What your changes did"
+      description={`Your version against the original “${baseLabel}”, both planned by GridWise. This shows the effect of your edits, not GridWise’s saving (that is above).`}
     >
       {base.isPending ? (
-        <div aria-busy aria-label="Running the base scenario" className="space-y-2">
+        <div aria-busy aria-label="Planning the original scenario" className="space-y-2">
           <Skeleton className="h-5 w-full" />
           <Skeleton className="h-5 w-full" />
           <Skeleton className="h-5 w-2/3" />
@@ -175,15 +175,15 @@ function Impact({ result, base, baseLabel }: { result: OptimizationRunResponse; 
       ) : base.isError ? (
         <ErrorPanel error={base.error} onRetry={() => void base.refetch()} />
       ) : (
-        <div tabIndex={0} role="region" aria-label="Your scenario against the base scenario, scrollable" className="overflow-x-auto">
-          <table className="w-full text-sm" aria-label="Your scenario against the base scenario, both optimized">
+        <div tabIndex={0} role="region" aria-label="Your version against the original, scrollable" className="overflow-x-auto">
+          <table className="w-full text-sm" aria-label="Your version against the original, both planned by GridWise">
             <thead>
               <tr className="text-xs text-fg-subtle">
                 <th scope="col" className="py-1.5 pr-3 text-left font-normal">
-                  Metric
+                  What
                 </th>
                 <th scope="col" className="px-3 py-1.5 text-right font-normal">
-                  Base
+                  Original
                 </th>
                 <th scope="col" className="px-3 py-1.5 text-right font-normal">
                   Yours
@@ -230,8 +230,8 @@ function Impact({ result, base, baseLabel }: { result: OptimizationRunResponse; 
 function Explanation({ run }: { run: OptimizationRunResponse }) {
   return (
     <Panel
-      title="Why the schedule looks like this"
-      description="Schedule-based explanation — generated from optimization results using fixed rules, not an AI model."
+      title="Why the plan looks like this"
+      description="Written from the plan’s own numbers by fixed rules, not an AI chatbot."
     >
       <ul className="space-y-2">
         {explainSchedule(run).map((sentence) => (
@@ -252,12 +252,12 @@ function InfeasibleGuidance({ submittedControls, onAllowShedding }: { submittedC
     <div className="rounded-panel border border-warning/30 bg-warning/5 px-5 py-4 text-sm">
       <p className="flex items-center gap-2 font-semibold text-warning">
         <CircleExclamationPoint aria-hidden size={16} />
-        Likely cause: a grid outage with load shedding not allowed
+        Likely cause: a blackout, and pausing power is not allowed
       </p>
       <p className="mt-1 leading-relaxed text-fg-muted">
-        The grid is down for {formatControl('outageHours', submittedControls.outageHours)} and load shedding is not allowed, so every kWh must
-        still be served from solar and the battery. When that is physically impossible, no schedule exists. Allowing load shedding lets the
-        optimizer serve critical load first and report exactly what cannot be served. GridWise will not change this for you.
+        The grid is down for {formatControl('outageHours', submittedControls.outageHours)} and pausing power is not allowed, so solar and the
+        battery would have to power everything. That is impossible here, so no plan exists. Allowing pauses lets GridWise keep essential
+        buildings on first and tell you exactly what had to be paused. GridWise won’t change this for you.
       </p>
       {onAllowShedding && (
         <button
@@ -265,7 +265,7 @@ function InfeasibleGuidance({ submittedControls, onAllowShedding }: { submittedC
           onClick={onAllowShedding}
           className="mt-3 rounded-control border border-warning/50 px-3 py-1.5 text-xs font-medium text-fg hover:bg-warning/10"
         >
-          Allow load shedding in my draft
+          Allow pausing power in my draft
         </button>
       )}
     </div>
@@ -291,8 +291,8 @@ export function StudioResults({
       <div className="rounded-hero border border-line bg-surface-800/40 p-6">
         <EmptyState
           icon={<FlaskConical aria-hidden size={20} />}
-          title="Change the inputs, then run the optimizer"
-          description="Nothing runs while you edit. Press Run optimization to send your scenario to the backend; the results, the comparison with the base scenario and the schedule appear here."
+          title="Change something, then let GridWise plan it"
+          description="Nothing runs while you edit. Press Run optimization and the new plan, its savings and the hour-by-hour day appear here."
         />
         <Limits />
       </div>
@@ -331,33 +331,30 @@ export function StudioResults({
     <div className="space-y-5">
       <Header submission={submission} run={run} upToDate={upToDate} />
       <InfeasibleBaseline run={run} />
-      <DispatchBoard
-        run={run}
-        view={view}
-        hour={hour}
-        onHour={setHour}
-        description={`Every hour of the ${view} schedule for the scenario you ran: what supplied the campus above the axis, what used it below. The dashed line is the other schedule’s grid import. Hover or select an hour to inspect it.`}
-        actions={<SegmentedControl label="Schedule shown" options={SCHEDULE_VIEWS} value={view} onChange={setView} />}
-      />
-      {/* Two different comparisons, each named for what it measures. */}
+      {/* The essentials: what GridWise saves here, why, and what your edits changed. */}
       <section aria-labelledby="studio-vs-rules" className="space-y-2">
-        <div>
-          <h3 id="studio-vs-rules" className="text-[15px] font-semibold text-fg">
-            Optimizer against simple rules
-          </h3>
-          <p className="text-xs leading-relaxed text-fg-muted">
-            Your scenario only: the optimized schedule against a simple rule-based baseline run on the same inputs. This is what the
-            optimizer adds, not what your edits change.
-          </p>
-        </div>
-        <PerformanceKpis run={run} layout="pane" />
+        <h3 id="studio-vs-rules" className="text-[15px] font-semibold text-fg">
+          What GridWise saves on your campus
+        </h3>
+        <PerformanceKpis run={run} only={['bill', 'peak', 'carbon']} />
       </section>
-      {needsBaseRun && <Impact result={run} base={baseResult} baseLabel={STUDIO_BASES[submission.baseId].label} />}
-      <DetailTable run={run} />
       <Explanation run={run} />
-      <TwinHero key={submission.key} run={run} view={view} hour={hour} setHour={setHour} search={null} scenarioLabel={run.scenario_name} />
-      {sheddingOn && <ResilienceSnapshot run={run} preset={undefined} search={null} />}
-      <OptimizationSummary run={run} />
+      {needsBaseRun && <Impact result={run} base={baseResult} baseLabel={STUDIO_BASES[submission.baseId].label} />}
+      <MoreDetails title="More details" hint="The hour-by-hour chart, every number, the campus picture and how the plan was made.">
+        <DispatchBoard
+          run={run}
+          view={view}
+          hour={hour}
+          onHour={setHour}
+          description={`Your scenario, hour by hour, ${view === 'optimized' ? 'with' : 'without'} GridWise: where power came from above the line, what used it below. The dashed line is grid use ${view === 'optimized' ? 'without' : 'with'} GridWise.`}
+          actions={<SegmentedControl label="Show the day" options={SCHEDULE_VIEWS} value={view} onChange={setView} />}
+        />
+        <PerformanceKpis run={run} only={['solarShare', 'cycles']} label="More numbers" />
+        <DetailTable run={run} />
+        <TwinHero key={submission.key} run={run} view={view} hour={hour} setHour={setHour} search={null} scenarioLabel={run.scenario_name} />
+        {sheddingOn && <ResilienceSnapshot run={run} preset={undefined} search={null} />}
+        <OptimizationSummary run={run} />
+      </MoreDetails>
     </div>
   )
 }

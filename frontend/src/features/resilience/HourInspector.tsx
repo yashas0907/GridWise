@@ -20,9 +20,9 @@ export function HourInspector({ run, hour, onSelectHour }: HourInspectorProps) {
 
   const rows: Array<{ label: string; baseline: string; optimized: string; alert?: 'critical' | 'flexible' }> = [
     {
-      label: 'Grid import',
-      baseline: down ? 'Outage' : formatPower(b.grid_import_kw[hour]),
-      optimized: down ? 'Outage' : formatPower(o.grid_import_kw[hour]),
+      label: 'From the grid',
+      baseline: down ? 'Blackout' : formatPower(b.grid_import_kw[hour]),
+      optimized: down ? 'Blackout' : formatPower(o.grid_import_kw[hour]),
     },
     { label: 'Solar used', baseline: formatPower(b.solar_used_kw[hour]), optimized: formatPower(o.solar_used_kw[hour]) },
     {
@@ -31,28 +31,28 @@ export function HourInspector({ run, hour, onSelectHour }: HourInspectorProps) {
       optimized: batteryText(o.battery_discharge_kw[hour], o.battery_charge_kw[hour]),
     },
     {
-      label: 'Stored at end of hour',
+      label: 'In the battery, end of hour',
       baseline: formatEnergy(b.battery_soc_kwh[hour]),
       optimized: formatEnergy(o.battery_soc_kwh[hour]),
     },
     {
-      label: 'Critical served',
+      label: 'Essential, powered',
       baseline: formatPower(b.critical_served_kw[hour]),
       optimized: formatPower(o.critical_served_kw[hour]),
     },
     {
-      label: 'Critical unserved',
+      label: 'Essential, lost',
       baseline: formatPower(b.critical_unserved_kw[hour]),
       optimized: formatPower(o.critical_unserved_kw[hour]),
       alert: 'critical',
     },
     {
-      label: 'Flexible served',
+      label: 'Flexible, powered',
       baseline: formatPower(b.flexible_served_kw[hour]),
       optimized: formatPower(o.flexible_served_kw[hour]),
     },
     {
-      label: 'Flexible unserved',
+      label: 'Flexible, paused',
       baseline: formatPower(b.flexible_unserved_kw[hour]),
       optimized: formatPower(o.flexible_unserved_kw[hour]),
       alert: 'flexible',
@@ -65,22 +65,22 @@ export function HourInspector({ run, hour, onSelectHour }: HourInspectorProps) {
 
   return (
     <div className="space-y-4">
-      <HourScrubber hour={hour} onChange={onSelectHour} markedHours={outageHours} markedLabel="Grid outage" />
+      <HourScrubber hour={hour} onChange={onSelectHour} markedHours={outageHours} markedLabel="Blackout" />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
-        <span className={down ? 'font-medium text-danger' : undefined}>{down ? 'Grid outage this hour' : 'Grid available'}</span>
-        <span>Solar available {formatPower(solarAvailable)}</span>
+        <span className={down ? 'font-medium text-danger' : undefined}>{down ? 'Blackout this hour' : 'Grid on'}</span>
+        <span>Sun available {formatPower(solarAvailable)}</span>
       </div>
-      <table aria-label="Selected hour, both schedules" className="w-full text-sm">
+      <table aria-label="Selected hour, with and without GridWise" className="w-full text-sm">
         <thead>
           <tr className="text-xs text-fg-subtle">
             <th scope="col" className="pb-2 text-left font-normal">
               This hour
             </th>
             <th scope="col" className="pb-2 text-right font-normal">
-              Baseline
+              Without GridWise
             </th>
             <th scope="col" className="pb-2 text-right font-normal">
-              Optimized
+              With GridWise
             </th>
           </tr>
         </thead>
@@ -101,7 +101,7 @@ export function HourInspector({ run, hour, onSelectHour }: HourInspectorProps) {
 }
 
 function batteryText(discharge: number, charge: number): string {
-  if (discharge > 0.05) return `Discharging ${formatPower(discharge)}`
-  if (charge > 0.05) return `Charging ${formatPower(charge)}`
-  return 'Idle'
+  if (discharge > 0.05) return `Giving ${formatPower(discharge)}`
+  if (charge > 0.05) return `Filling ${formatPower(charge)}`
+  return 'Resting'
 }

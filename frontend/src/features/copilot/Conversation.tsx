@@ -13,12 +13,14 @@ interface ConversationProps {
   onNavigate?: () => void
   inspectedId?: string | null
   onInspect?: (id: string) => void
+  /** The answer card's "Show evidence" button; falls back to onInspect. */
+  onShowEvidence?: (id: string) => void
   inputRef?: RefObject<HTMLInputElement | null>
   className?: string
 }
 
 /** The shared conversation: earlier answers keep their own context; new ones use `target`. */
-export function Conversation({ target, intro, onNavigate, inspectedId, onInspect, inputRef, className }: ConversationProps) {
+export function Conversation({ target, intro, onNavigate, inspectedId, onInspect, onShowEvidence, inputRef, className }: ConversationProps) {
   const id = useId()
   const { answers, ask, clear } = useCopilot()
   const [draft, setDraft] = useState('')
@@ -64,7 +66,7 @@ export function Conversation({ target, intro, onNavigate, inspectedId, onInspect
                 current={target?.context ?? null}
                 onAsk={submit}
                 onNavigate={onNavigate}
-                onInspect={onInspect ? () => onInspect(answer.id) : undefined}
+                onInspect={(onShowEvidence ?? onInspect) ? () => (onShowEvidence ?? onInspect)!(answer.id) : undefined}
                 inspected={inspectedId === answer.id}
               />
             </li>
@@ -101,7 +103,7 @@ export function Conversation({ target, intro, onNavigate, inspectedId, onInspect
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p id={`${id}-hint`} className="text-[11px] leading-relaxed text-fg-subtle">
-            Matched to a known topic by fixed rules and answered from the results on this device. Nothing is sent anywhere.
+            Answered on this device from the scenario’s results, by fixed rules (not an AI chatbot). Nothing is sent anywhere.
           </p>
           {answers.length > 0 && (
             <button

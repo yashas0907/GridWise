@@ -49,7 +49,7 @@ function renderAt(path: string) {
 }
 
 const scenarioGroup = () => screen.getByRole('radiogroup', { name: 'Resilience scenario' })
-const results = () => screen.findByRole('heading', { name: 'Why critical load comes first' }, PAGE)
+const results = () => screen.findByRole('heading', { name: 'Why essential buildings come first' }, PAGE)
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -61,14 +61,14 @@ describe('preset selection', () => {
     const cards = within(scenarioGroup()).getAllByRole('radio')
     expect(cards).toHaveLength(3)
     expect(cards[0].textContent).toContain('Normal test day')
-    expect(cards[0].textContent).toContain('No grid outage')
-    expect(cards[1].textContent).toContain('3 h grid outage, 18:00–21:00')
-    expect(cards[2].textContent).toContain('Solar 30% below forecast, 10:00–13:00')
+    expect(cards[0].textContent).toContain('No blackout')
+    expect(cards[1].textContent).toContain('3 h blackout, 18:00–21:00')
+    expect(cards[2].textContent).toContain('30% less sun than expected, 10:00–13:00')
     // Outcome pills are the result of really running each preset.
-    expect(await within(cards[0]).findByText('Fully served', {}, PAGE)).toBeTruthy()
-    expect(await within(cards[1]).findByText('Critical load protected', {}, PAGE)).toBeTruthy()
+    expect(await within(cards[0]).findByText('Everything powered', {}, PAGE)).toBeTruthy()
+    expect(await within(cards[1]).findByText('Essentials protected', {}, PAGE)).toBeTruthy()
     // The pill is labelled as a measured result, not an assigned severity.
-    expect(within(cards[1]).getByText('Measured outcome, optimized')).toBeTruthy()
+    expect(within(cards[1]).getByText('Result with GridWise')).toBeTruthy()
   })
 
   it('opens on the shared default scenario and honours ?preset', async () => {
@@ -87,7 +87,7 @@ describe('preset selection', () => {
     renderAt('/resilience?preset=earthquake&hour=99&view=sideways')
     await results()
     expect(within(scenarioGroup()).getByRole('radio', { name: /Normal test day/ }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getAllByRole('radio', { name: 'Optimized', checked: true }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('radio', { name: 'With GridWise', checked: true }).length).toBeGreaterThan(0)
   })
 
   it('selecting a preset fetches its scenario and its run, and updates the URL', async () => {
@@ -96,7 +96,7 @@ describe('preset selection', () => {
     await results()
     fireEvent.click(within(scenarioGroup()).getByRole('radio', { name: /Normal test day/ }))
     expect(router.state.location.search).toContain('preset=normal_day')
-    expect(await screen.findByText('Every critical and flexible load and the EV requirement are served all day.', {}, PAGE)).toBeTruthy()
+    expect(await screen.findByText('Every building and every electric car gets all the power it needs, all day.', {}, PAGE)).toBeTruthy()
     const urls = fetchMock.mock.calls.map(([url]) => String(url))
     expect(urls.some((url) => url.endsWith('/api/energy/presets/normal_day'))).toBe(true)
     const runBodies = fetchMock.mock.calls
@@ -111,29 +111,29 @@ describe('results from the backend', () => {
     backend()
     renderAt('/resilience?preset=evening_grid_failure')
     await results()
-    const overview = screen.getByRole('region', { name: 'Resilience overview' })
-    expect(within(overview).getByText('All critical load is served. To protect it, 350.0 kWh of flexible load is not served.')).toBeTruthy()
-    expect(within(overview).getByText('Baseline 98.8%')).toBeTruthy()
-    expect(within(overview).getByLabelText('+1.2 pp, better than baseline')).toBeTruthy()
+    const overview = screen.getByRole('region', { name: 'Blackout overview' })
+    expect(within(overview).getByText('Essential buildings keep full power. To make that possible, 350.0 kWh of less urgent use is paused.')).toBeTruthy()
+    expect(within(overview).getByText('Without GridWise: 98.8%')).toBeTruthy()
+    expect(within(overview).getByLabelText('+1.2 pts, better than without GridWise')).toBeTruthy()
     // Flexible unserved went UP: shown as worse, not hidden.
-    expect(within(overview).getByLabelText('+6.1%, worse than baseline')).toBeTruthy()
-    expect(within(overview).getByText(/more stored energy is not better in itself/)).toBeTruthy()
+    expect(within(overview).getByLabelText('+6.1%, worse than without GridWise')).toBeTruthy()
+    expect(screen.getByText(/More left over is not better or worse by itself/)).toBeTruthy()
     // Each status carries its critical share, so two different outcomes never look the same.
-    expect(within(overview).getByText('100.0% critical served')).toBeTruthy()
-    expect(within(overview).getByText('98.8% critical served')).toBeTruthy()
+    expect(within(overview).getByText('100.0% essential power kept')).toBeTruthy()
+    expect(within(overview).getByText('98.8% essential power kept')).toBeTruthy()
   })
 
   it('compares the schedules metric by metric with verdicts and trade-offs', async () => {
     backend()
     renderAt('/resilience?preset=evening_grid_failure')
     await results()
-    const table = screen.getByRole('table', { name: 'Baseline against optimized' })
+    const table = screen.getByRole('table', { name: 'Without and with GridWise' })
     const row = (label: string) => within(table).getByRole('rowheader', { name: new RegExp(`^${label}`) }).closest('tr') as HTMLElement
-    expect(within(row('Critical energy unserved')).getByText('Better')).toBeTruthy()
-    expect(within(row('Flexible energy unserved')).getByText('Worse')).toBeTruthy()
-    expect(within(row('Total operating cost')).getByText('Worse')).toBeTruthy()
-    expect(within(row('Battery at end of day')).getByText('No verdict')).toBeTruthy()
-    expect(screen.getByText('Total energy served is the same in both schedules: the difference is which loads receive it.')).toBeTruthy()
+    expect(within(row('Essential power lost')).getByText('Better')).toBeTruthy()
+    expect(within(row('Less urgent use paused')).getByText('Worse')).toBeTruthy()
+    expect(within(row('Total running cost')).getByText('Worse')).toBeTruthy()
+    expect(within(row('Battery left at end of day')).getByText('No verdict')).toBeTruthy()
+    expect(screen.getByText('The total power delivered is the same either way: the difference is who gets it.')).toBeTruthy()
   })
 
   it('switches the chart data between optimized and baseline', async () => {
@@ -144,7 +144,7 @@ describe('results from the backend', () => {
       within(screen.getByRole('table', { name: caption })).getByRole('rowheader', { name: '20:00–21:00' }).closest('tr') as HTMLElement
     // Columns: grid, critical served, flexible served, critical unserved, flexible unserved.
     expect(within(hourRow('Hourly load service, optimized schedule (kW)')).getAllByRole('cell')[3].textContent).toBe('0.0')
-    fireEvent.click(screen.getAllByRole('radio', { name: 'Baseline' })[0])
+    fireEvent.click(screen.getAllByRole('radio', { name: 'Without GridWise' })[0])
     expect(router.state.location.search).toContain('view=baseline')
     expect(within(hourRow('Hourly load service, baseline schedule (kW)')).getAllByRole('cell')[3].textContent).toBe('20.0')
   })
@@ -158,30 +158,30 @@ describe('results from the backend', () => {
     const caption = 'Hourly load service, optimized schedule (kW)'
     const outageRow = within(screen.getByRole('table', { name: caption })).getByRole('rowheader', { name: '18:00–19:00' }).closest('tr') as HTMLElement
     expect(within(outageRow).getAllByRole('cell')[0].textContent).toBe('outage')
-    expect(screen.getByRole('button', { name: 'Baseline, 20:00–21:00: 20.0 kW critical unserved' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Optimized, 20:00–21:00: 0.0 kW critical unserved' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Without, 20:00–21:00: 20.0 kW essential power lost' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'With, 20:00–21:00: 0.0 kW essential power lost' })).toBeTruthy()
   })
 
   it('inspects an hour selected from the shortfall strip', async () => {
     backend()
     const router = renderAt('/resilience?preset=evening_grid_failure&hour=3')
     await results()
-    fireEvent.click(screen.getByRole('button', { name: 'Baseline, 20:00–21:00: 20.0 kW critical unserved' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Without, 20:00–21:00: 20.0 kW essential power lost' }))
     expect(router.state.location.search).toContain('hour=20')
-    expect(screen.getByText('Grid outage this hour')).toBeTruthy()
+    expect(screen.getByText('Blackout this hour')).toBeTruthy()
   })
 
   it('shows the solver stage optima it received, and the physics check', async () => {
     backend()
     renderAt('/resilience?preset=evening_grid_failure')
     await results()
-    const proof = screen.getByRole('heading', { name: 'Why critical load comes first' }).closest('section') as HTMLElement
-    const optima = within(proof).getAllByText(/^Optimum:/).map((el) => el.parentElement?.textContent)
-    expect(optima).toEqual(['Optimum: 0.0 kWh', 'Optimum: 350.0 kWh', 'Optimum: 0.0 kWh', 'Optimum: ₹31,000'])
+    const proof = screen.getByRole('heading', { name: 'Why essential buildings come first' }).closest('section') as HTMLElement
+    const optima = within(proof).getAllByText(/^Best result:/).map((el) => el.parentElement?.textContent)
+    expect(optima).toEqual(['Best result: 0.0 kWh', 'Best result: 350.0 kWh', 'Best result: 0.0 kWh', 'Best result: ₹31,000'])
     // The last stage is the combined cost the optimizer minimizes, broken down into the bill and the rest.
-    expect(within(proof).getByText('Then the combined cost')).toBeTruthy()
-    expect(within(proof).getByText(/^Made up of the total billed cost ₹28,600, battery wear/)).toBeTruthy()
-    expect(within(proof).getByText('Solar and the battery can cover all critical demand during the outage.')).toBeTruthy()
+    expect(within(proof).getByText('Then the lowest cost')).toBeTruthy()
+    expect(within(proof).getByText(/^That is the bill ₹28,600, plus battery wear/)).toBeTruthy()
+    expect(within(proof).getByText('Solar and the battery can cover the essential buildings for the whole blackout.')).toBeTruthy()
   })
 
   it('shows the backend assumptions and warnings', async () => {
@@ -190,7 +190,7 @@ describe('results from the backend', () => {
     await results()
     expect(screen.getAllByText(/Test foresight text/).length).toBeGreaterThan(0)
     expect(screen.getByText('Test warning: flexible demand is curtailed.')).toBeTruthy()
-    expect(screen.getByText(/GridWise is not connected to campus equipment/)).toBeTruthy()
+    expect(screen.getByText(/GridWise isn’t connected to real equipment/)).toBeTruthy()
   })
 })
 
@@ -205,7 +205,7 @@ describe('loading, error and empty states', () => {
     backend({ run: () => 'never' })
     renderAt('/resilience?preset=evening_grid_failure')
     expect(await screen.findByLabelText('Loading results', {}, PAGE)).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Why critical load comes first' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Why essential buildings come first' })).toBeNull()
   })
 
   it('shows the backend explanation when a run is infeasible, and no results', async () => {
@@ -218,7 +218,7 @@ describe('loading, error and empty states', () => {
     renderAt('/resilience?preset=evening_grid_failure')
     expect(await screen.findByText('No feasible schedule', {}, PAGE)).toBeTruthy()
     expect(screen.getByText('Hour 18: grid outage.')).toBeTruthy()
-    expect(screen.queryByRole('region', { name: 'Resilience overview' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Blackout overview' })).toBeNull()
   })
 
   it('explains an unreachable backend', async () => {

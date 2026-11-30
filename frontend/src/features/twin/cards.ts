@@ -10,10 +10,10 @@ export const NODE_TITLES: Record<TwinNodeId, string> = {
   grid: 'Grid',
   solar: 'Solar',
   battery: 'Battery',
-  bus: 'Campus bus',
-  critical: 'Critical buildings',
+  bus: 'Power hub',
+  critical: 'Essential buildings',
   flexible: 'Flexible buildings',
-  ev: 'EV charging hub',
+  ev: 'EV chargers',
 }
 
 /** A URL value that names a twin node. */
@@ -71,22 +71,22 @@ export function socPercent(t: TwinHour): number | null {
 function loadCard(t: TwinHour, kind: 'critical' | 'flexible', compact: boolean): CardModel {
   const load = t[kind]
   const unservedColor = kind === 'critical' ? ENERGY_COLORS.unservedCritical : ENERGY_COLORS.unservedFlexible
-  const title = kind === 'critical' ? (compact ? 'Critical' : 'Critical buildings') : compact ? 'Flexible' : 'Flexible buildings'
+  const title = kind === 'critical' ? (compact ? 'Essential' : 'Essential buildings') : compact ? 'Flexible' : 'Flexible buildings'
   const short = positive(load.unservedKw)
   return {
     title,
     value: formatPower(load.servedKw),
     lines: [
-      { text: compact ? `of ${formatNumber(load.demandKw)} kW` : `served of ${formatPower(load.demandKw)} demand`, tone: 'muted' },
+      { text: compact ? `of ${formatNumber(load.demandKw)} kW` : `powered, of ${formatPower(load.demandKw)} needed`, tone: 'muted' },
       short
-        ? { text: `${compact ? '' : 'Unserved '}${formatPower(load.unservedKw)}${compact ? ' short' : ''}`, tone: kind === 'critical' ? 'danger' : 'warning' }
-        : { text: load.servedKw === null ? 'Unavailable' : 'Fully served', tone: 'muted' },
+        ? { text: `${compact ? '' : 'Without power: '}${formatPower(load.unservedKw)}${compact ? ' short' : ''}`, tone: kind === 'critical' ? 'danger' : 'warning' }
+        : { text: load.servedKw === null ? 'Unavailable' : 'Fully powered', tone: 'muted' },
     ],
     bar: [
       { fraction: fraction(load.servedKw, load.demandKw), color: NODE_COLORS[kind] },
       { fraction: fraction(load.unservedKw, load.demandKw), color: unservedColor },
     ],
-    summary: `${NODE_TITLES[kind]}: ${formatPower(load.servedKw)} served of ${formatPower(load.demandKw)}${short ? `, ${formatPower(load.unservedKw)} unserved` : ''}`,
+    summary: `${NODE_TITLES[kind]}: ${formatPower(load.servedKw)} powered of ${formatPower(load.demandKw)} needed${short ? `, ${formatPower(load.unservedKw)} without power` : ''}`,
   }
 }
 
@@ -99,13 +99,13 @@ export function cardModel(id: Exclude<TwinNodeId, 'bus'>, t: TwinHour, compact: 
         value: formatPower(t.grid.importKw),
         lines: t.gridAvailable
           ? [
-              { text: importing ? 'Importing' : 'Not importing', tone: 'muted' },
+              { text: importing ? 'Supplying' : 'Not supplying', tone: 'muted' },
               ...(compact ? [] : [{ text: `Limit ${formatPower(t.grid.limitKw, 0)}`, tone: 'muted' as const }]),
             ]
           : [{ text: 'Disconnected', tone: 'danger' }],
-        badge: t.gridAvailable ? undefined : { text: 'Outage', tone: 'danger' },
+        badge: t.gridAvailable ? undefined : { text: 'Blackout', tone: 'danger' },
         dimmed: !t.gridAvailable,
-        summary: t.gridAvailable ? `Grid: importing ${formatPower(t.grid.importKw)}` : 'Grid: outage, disconnected',
+        summary: t.gridAvailable ? `Grid: supplying ${formatPower(t.grid.importKw)}` : 'Grid: blackout, disconnected',
       }
     }
     case 'solar': {
@@ -117,11 +117,11 @@ export function cardModel(id: Exclude<TwinNodeId, 'bus'>, t: TwinHour, compact: 
         lines: [
           { text: compact ? `of ${formatNumber(t.solar.availableKw)} kW` : `used of ${formatPower(t.solar.availableKw)} available`, tone: 'muted' },
           curtailed
-            ? { text: `${formatPower(t.solar.curtailedKw)} curtailed`, tone: 'warning' }
-            : { text: positive(t.solar.availableKw) ? 'None curtailed' : 'No sunlight', tone: 'muted' },
+            ? { text: `${formatPower(t.solar.curtailedKw)} unused`, tone: 'warning' }
+            : { text: positive(t.solar.availableKw) ? 'Nothing wasted' : 'No sunlight', tone: 'muted' },
         ],
         bar: [{ fraction: fraction(t.solar.usedKw, t.solar.availableKw), color: NODE_COLORS.solar }],
-        badge: reduced ? { text: compact ? 'Reduced' : `${formatPercent(t.solar.multiplier * 100, 0)} of forecast`, tone: 'warning' } : undefined,
+        badge: reduced ? { text: compact ? 'Cloudy' : `${formatPercent(t.solar.multiplier * 100, 0)} of normal sun`, tone: 'warning' } : undefined,
         summary: `Solar: ${formatPower(t.solar.usedKw)} used of ${formatPower(t.solar.availableKw)} available`,
       }
     }
@@ -129,7 +129,7 @@ export function cardModel(id: Exclude<TwinNodeId, 'bus'>, t: TwinHour, compact: 
       const b = t.battery
       const soc = socPercent(t)
       const power = b.mode === 'charging' ? b.chargeKw : b.mode === 'discharging' ? b.dischargeKw : null
-      const modeText = { charging: 'Charging', discharging: 'Discharging', idle: 'Idle', unavailable: 'Unavailable' }[b.mode]
+      const modeText = { charging: 'Filling', discharging: 'Giving power', idle: 'Resting', unavailable: 'Unavailable' }[b.mode]
       const lines: CardLine[] = compact
         ? [
             { text: `${formatNumber(b.socEndKwh, 0)} kWh`, tone: 'muted' },
@@ -146,7 +146,7 @@ export function cardModel(id: Exclude<TwinNodeId, 'bus'>, t: TwinHour, compact: 
         lines,
         bar: [{ fraction: soc === null ? 0 : soc / 100, color: NODE_COLORS.battery }],
         ticks: b.capacityKwh > 0 ? [b.minSocKwh / b.capacityKwh, b.maxSocKwh / b.capacityKwh] : [],
-        summary: `Battery: ${formatPercent(soc, 0)} charged, ${power !== null ? `${modeText.toLowerCase()} ${formatPower(power)}` : modeText.toLowerCase()}`,
+        summary: `Battery: ${formatPercent(soc, 0)} full, ${power !== null ? `${modeText.toLowerCase()} ${formatPower(power)}` : modeText.toLowerCase()}`,
       }
     }
     case 'critical':
@@ -155,7 +155,7 @@ export function cardModel(id: Exclude<TwinNodeId, 'bus'>, t: TwinHour, compact: 
     case 'ev': {
       const e = t.ev
       return {
-        title: compact ? 'EV hub' : 'EV charging hub',
+        title: compact ? 'EV chargers' : 'EV chargers',
         value: formatPower(e.chargeKw),
         lines: [
           e.pluggedIn
@@ -164,7 +164,7 @@ export function cardModel(id: Exclude<TwinNodeId, 'bus'>, t: TwinHour, compact: 
           { text: `${formatNumber(e.deliveredKwh, 0)} of ${formatNumber(e.requiredKwh, 0)} kWh`, tone: 'muted' },
         ],
         bar: [{ fraction: fraction(e.deliveredKwh, e.requiredKwh), color: NODE_COLORS.ev }],
-        summary: `EV hub: charging ${formatPower(e.chargeKw)}, ${formatNumber(e.deliveredKwh, 0)} of ${formatNumber(e.requiredKwh, 0)} kWh delivered so far`,
+        summary: `EV chargers: charging ${formatPower(e.chargeKw)}, ${formatNumber(e.deliveredKwh, 0)} of ${formatNumber(e.requiredKwh, 0)} kWh delivered so far`,
       }
     }
   }

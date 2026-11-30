@@ -58,8 +58,8 @@ export function Twin3DView({ data, maxKw, animate, selected, onSelect, fallback 
   }
 
   const summary =
-    `3D campus, ${formatHourRange(data.hour)}, ${data.view} schedule. ` +
-    (data.gridAvailable ? `Grid importing ${formatPower(data.grid.importKw)}. ` : 'Grid outage: the grid line is cut. ') +
+    `3D campus, ${formatHourRange(data.hour)}, ${data.view === 'optimized' ? 'with' : 'without'} GridWise. ` +
+    (data.gridAvailable ? `Grid supplying ${formatPower(data.grid.importKw)}. ` : 'Blackout: the grid line is cut. ') +
     `Solar ${formatPower(data.solar.usedKw)}. Battery ${data.battery.mode}. Selected: ${NODE_TITLES[selected]}. ` +
     'Use the plus and minus keys to zoom, the arrow keys to rotate, F to focus and Home for the whole campus. The equipment list beside the view selects equipment.'
 
@@ -87,7 +87,7 @@ export function Twin3DView({ data, maxKw, animate, selected, onSelect, fallback 
       </div>
       <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
         <p className="pointer-events-none hidden rounded-control bg-night/80 px-2.5 py-1.5 text-xs text-fg-muted backdrop-blur-sm sm:block">
-          Drag to rotate · Scroll or pinch to zoom · Click equipment to inspect
+          Drag to turn · Scroll or pinch to zoom · Click anything for details
         </p>
         <div role="toolbar" aria-label="Camera" className="pointer-events-auto flex gap-1 rounded-control bg-night/85 p-1 backdrop-blur-sm">
           {TOOLS.map(({ kind, label, icon: Icon, key }) => (

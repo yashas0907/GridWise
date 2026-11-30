@@ -7,8 +7,8 @@ const LEGEND = [
   { label: 'Solar', color: ENERGY_COLORS.solar },
   { label: 'Battery', color: ENERGY_COLORS.battery },
   { label: 'EV charging', color: ENERGY_COLORS.ev },
-  { label: 'Critical load', color: ENERGY_COLORS.critical },
-  { label: 'Flexible load', color: ENERGY_COLORS.flexible },
+  { label: 'Essential buildings', color: ENERGY_COLORS.critical },
+  { label: 'Flexible buildings', color: ENERGY_COLORS.flexible },
 ]
 
 /**
@@ -47,16 +47,16 @@ export function TwinLegend({ maxKw, detail = true, mode = 'map' }: { maxKw: numb
       </ul>
       {mode === '3d' ? (
         <p className="text-[11px] text-fg-subtle">
-          Cables thicken with power and their pulses travel the way energy flows, faster as power rises; the widest cable in this run
-          carries {formatPower(maxKw, 0)}. Windows dim with the share of a building group’s load not served; the violet strip on each
-          battery container is its stored energy; amber panels are curtailed solar; cars appear while the EV fleet is plugged in.
+          Thicker, faster cables carry more power (the thickest carries {formatPower(maxKw, 0)}). Dark windows mean a building is
+          short of power; the violet strip on a battery shows how full it is; amber panels are unused solar; cars appear while they
+          are plugged in.
         </p>
       ) : (
         <p className="text-[11px] text-fg-subtle">
-          Cable width is proportional to power, and dashes move faster as power rises; the widest cable in this run is{' '}
-          {formatPower(maxKw, 0)}. Arrows and dashes point the way energy flows.
+          Thicker, faster cables carry more power (the thickest carries{' '}
+          {formatPower(maxKw, 0)}). Arrows show which way it flows.
           {detail &&
-            ' Dark windows show the share of a building group’s load not served; the battery ladder shows stored energy; hatched panels are curtailed solar; cars appear while the EV fleet is plugged in.'}
+            ' Dark windows mean a building is short of power; the battery bars show how full it is; striped panels are unused solar; cars appear while they are plugged in.'}
         </p>
       )}
     </div>

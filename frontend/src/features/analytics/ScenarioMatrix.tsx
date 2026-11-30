@@ -4,7 +4,7 @@ import { cn, Skeleton, useMediaQuery } from '../../design'
 import { CHART_COLORS, ENERGY_COLORS } from '../../domain/energy'
 import { formatEnergy, formatInr, formatNumber, formatPercent, formatPower } from '../../domain/format'
 import { splitPresetName, type ScheduleView } from '../../domain/resilience'
-import { BILL_PER_KWH_FORMULA, matrixRow, SCHEDULES, type MatrixCells, type MatrixRow, type ShownVerdict } from './analyticsModel'
+import { matrixRow, SCHEDULES, type MatrixCells, type MatrixRow, type ShownVerdict } from './analyticsModel'
 
 export interface PresetEntry {
   preset: PresetSummary
@@ -19,7 +19,7 @@ const TONE: Record<ShownVerdict, string> = {
   neutral: 'text-fg-subtle',
   unavailable: 'text-fg-subtle',
 }
-const LABEL: Record<ScheduleView, string> = { baseline: 'Baseline', optimized: 'Optimized' }
+const LABEL: Record<ScheduleView, string> = { baseline: 'Without GridWise', optimized: 'With GridWise' }
 
 type Column = {
   key: keyof MatrixCells
@@ -29,24 +29,24 @@ type Column = {
 }
 
 const COLUMNS: Column[] = [
-  { key: 'bill', label: 'Total billed cost', format: (c) => formatInr(c.bill), verdict: 'bill' },
-  { key: 'servedKwh', label: 'Energy served', format: (c) => formatEnergy(c.servedKwh, 0) },
-  { key: 'billPerKwh', label: 'Billed cost per kWh served', format: (c) => (c.billPerKwh === null ? 'unavailable' : `${formatInr(c.billPerKwh, 2)}/kWh`) },
-  { key: 'peakKw', label: 'Peak grid demand', format: (c) => formatPower(c.peakKw), verdict: 'peak' },
+  { key: 'bill', label: 'Electricity bill', format: (c) => formatInr(c.bill), verdict: 'bill' },
+  { key: 'servedKwh', label: 'Energy delivered', format: (c) => formatEnergy(c.servedKwh, 0) },
+  { key: 'billPerKwh', label: 'Cost per kWh delivered', format: (c) => (c.billPerKwh === null ? 'unavailable' : `${formatInr(c.billPerKwh, 2)}/kWh`) },
+  { key: 'peakKw', label: 'Peak grid use', format: (c) => formatPower(c.peakKw), verdict: 'peak' },
   { key: 'carbonKg', label: 'Carbon', format: (c) => `${formatNumber(c.carbonKg, 0)} kg`, verdict: 'carbon' },
-  { key: 'criticalServedPct', label: 'Critical load served', format: (c) => formatPercent(c.criticalServedPct), verdict: 'criticalServed' },
-  { key: 'unservedCriticalKwh', label: 'Critical unserved', format: (c) => formatEnergy(c.unservedCriticalKwh), verdict: 'unservedCritical' },
-  { key: 'unservedFlexibleKwh', label: 'Flexible unserved', format: (c) => formatEnergy(c.unservedFlexibleKwh, 0), verdict: 'unservedFlexible' },
-  { key: 'terminalShortfallKwh', label: 'Battery end-of-day shortfall', format: (c) => formatEnergy(c.terminalShortfallKwh) },
+  { key: 'criticalServedPct', label: 'Essential power kept on', format: (c) => formatPercent(c.criticalServedPct), verdict: 'criticalServed' },
+  { key: 'unservedCriticalKwh', label: 'Essential power lost', format: (c) => formatEnergy(c.unservedCriticalKwh), verdict: 'unservedCritical' },
+  { key: 'unservedFlexibleKwh', label: 'Less urgent use paused', format: (c) => formatEnergy(c.unservedFlexibleKwh, 0), verdict: 'unservedFlexible' },
+  { key: 'terminalShortfallKwh', label: 'Battery short for tomorrow', format: (c) => formatEnergy(c.terminalShortfallKwh) },
 ]
 
 function Flags({ row }: { row: MatrixRow }) {
   const flags: Array<[string, string]> = []
-  if (row.baselineInfeasible) flags.push(['Baseline infeasible: comparisons are not savings', 'border-danger/40 text-danger'])
+  if (row.baselineInfeasible) flags.push(['Without GridWise a limit is broken: these are not real savings', 'border-danger/40 text-danger'])
   if (row.baselineShortfall) {
-    flags.push([`Baseline ends ${formatEnergy(row.cells.baseline.terminalShortfallKwh)} short of its battery requirement: its bill is not like for like`, 'border-warning/40 text-warning'])
+    flags.push([`Without GridWise the battery ends ${formatEnergy(row.cells.baseline.terminalShortfallKwh)} emptier than it must: its bill is not a fair comparison`, 'border-warning/40 text-warning'])
   }
-  if (row.optimizedShortfall) flags.push([`Optimized ends ${formatEnergy(row.cells.optimized.terminalShortfallKwh)} short of its battery requirement`, 'border-warning/40 text-warning'])
+  if (row.optimizedShortfall) flags.push([`With GridWise the battery ends ${formatEnergy(row.cells.optimized.terminalShortfallKwh)} emptier than tomorrow needs`, 'border-warning/40 text-warning'])
   if (flags.length === 0) return null
   return (
     <ul className="mt-1.5 space-y-1">
@@ -143,20 +143,34 @@ export function ScenarioMatrix({ entries, selected, onSelect }: { entries: Prese
   return (
     <div className="space-y-4">
       <p role="note" className="rounded-control border border-warning/30 bg-warning/5 px-3 py-2 text-sm leading-relaxed text-warning">
-        Compare costs together with the energy served. An outage scenario can have a lower bill only because less energy was served, which is not
-        better. Presets are listed A–E, not ranked. {BILL_PER_KWH_FORMULA}; it is a normalized indicator, not a tariff.
+        Read the bill together with the energy delivered: a blackout day can look cheaper only because less power was delivered.
       </p>
 
+      {rows.length > 0 && (
+        <div role="group" className="grid grid-cols-1 gap-4 lg:grid-cols-3" aria-label="The same figures as bars">
+          <Bars rows={rows} title="Electricity bill (with energy delivered)" value={(c) => c.bill} format={(v) => formatInr(v)} note={(row, view) => `${formatEnergy(row.cells[view].servedKwh, 0)} delivered`} />
+          <Bars rows={rows} title="Essential power kept on" value={(c) => c.criticalServedPct} format={(v) => formatPercent(v)} />
+          <Bars rows={rows} title="Carbon emissions" value={(c) => c.carbonKg} format={(v) => `${formatNumber(v, 0)} kg`} />
+        </div>
+      )}
+
+      {/* Every figure, one click away: the bars above carry the headline comparison. */}
+      <details className="group rounded-panel border border-line bg-surface-900 print:border-0">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 text-sm font-medium text-fg hover:text-accent [&::-webkit-details-marker]:hidden">
+          <span aria-hidden className="text-fg-subtle transition-transform group-open:rotate-90">›</span>
+          Show the full table
+        </summary>
+        <div className="px-3 pb-4">
       {wide ? (
         <div tabIndex={0} role="region" aria-label="Five presets comparison, scrollable" className="max-w-full overflow-x-auto rounded-panel border border-line print:overflow-visible">
           <table className="analytics-matrix w-full min-w-[1080px] text-sm print:min-w-0 print:text-[9.5px]" aria-label="Five presets, baseline and optimized">
             <thead className="bg-surface-800 text-xs text-fg-subtle">
               <tr>
                 <th scope="col" className="px-3 py-2 text-left font-medium">
-                  Preset
+                  Scenario
                 </th>
                 <th scope="col" className="px-3 py-2 text-left font-medium">
-                  Schedule
+                  Plan
                 </th>
                 {COLUMNS.map((column) => (
                   <th key={column.key} scope="col" className="px-3 py-2 text-right font-medium">
@@ -254,20 +268,8 @@ export function ScenarioMatrix({ entries, selected, onSelect }: { entries: Prese
         </ul>
       )}
 
-      {rows.length > 0 && (
-        // The bars repeat the table above, so they stay one click away.
-        <details className="group rounded-panel border border-line bg-surface-900 print:border-0" open={false}>
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-5 text-sm font-medium text-fg hover:text-accent [&::-webkit-details-marker]:hidden">
-            <span aria-hidden className="text-fg-subtle transition-transform group-open:rotate-90">›</span>
-            Show the same figures as bars
-          </summary>
-        <div role="group" className="grid grid-cols-1 gap-4 px-5 pb-5 lg:grid-cols-3" aria-label="The same figures as bars">
-          <Bars rows={rows} title="Total billed cost (with energy served)" value={(c) => c.bill} format={(v) => formatInr(v)} note={(row, view) => `${formatEnergy(row.cells[view].servedKwh, 0)} served`} />
-          <Bars rows={rows} title="Critical load served" value={(c) => c.criticalServedPct} format={(v) => formatPercent(v)} />
-          <Bars rows={rows} title="Carbon emissions" value={(c) => c.carbonKg} format={(v) => `${formatNumber(v, 0)} kg`} />
         </div>
-        </details>
-      )}
+      </details>
     </div>
   )
 }

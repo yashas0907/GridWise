@@ -24,8 +24,8 @@ export function ResilienceSnapshot({ run, preset, search }: ResilienceSnapshotPr
 
   return (
     <Panel
-      title="Resilience snapshot"
-      description="Whether critical buildings keep their power in this scenario."
+      title="Blackout protection"
+      description="Do labs, servers and safety systems keep their power in this scenario?"
       actions={<ResilienceStatusPill status={o.resilience_status} />}
       className="flex flex-col"
       bodyClassName="flex flex-1 flex-col"
@@ -34,26 +34,26 @@ export function ResilienceSnapshot({ run, preset, search }: ResilienceSnapshotPr
 
       <dl className="mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
         <div className="bg-surface-900 px-4 py-3">
-          <dt className="text-xs text-fg-muted">Critical load served</dt>
+          <dt className="text-xs text-fg-muted">Essential power kept on</dt>
           <dd className="mt-1 flex flex-wrap items-baseline gap-2">
             <span className="text-2xl font-semibold text-fg tabular">{formatPercent(o.critical_load_served_percentage)}</span>
             {served.delta !== null && served.verdict !== 'neutral' && (
               <DeltaBadge
                 display="absolute"
-                formatAbsolute={(v) => `${formatNumber(v, 1)} pp`}
+                formatAbsolute={(v) => `${formatNumber(v, 1)} pts`}
                 comparison={{ baseline: served.baseline ?? 0, absolute_change: served.delta, verdict: served.verdict }}
               />
             )}
           </dd>
-          <dd className="mt-1 text-xs text-fg-subtle tabular">Baseline {formatPercent(b.critical_load_served_percentage)}</dd>
+          <dd className="mt-1 text-xs text-fg-subtle tabular">Without GridWise: {formatPercent(b.critical_load_served_percentage)}</dd>
         </div>
         <div className="bg-surface-900 px-4 py-3">
-          <dt className="text-xs text-fg-muted">Critical energy unserved</dt>
+          <dt className="text-xs text-fg-muted">Essential power lost</dt>
           <dd className="mt-1 flex flex-wrap items-baseline gap-2">
             <span className="text-2xl font-semibold text-fg tabular">{formatEnergy(o.unserved_critical_energy_kwh)}</span>
             <DeltaBadge comparison={unserved} formatAbsolute={(v) => formatEnergy(v)} />
           </dd>
-          <dd className="mt-1 text-xs text-fg-subtle tabular">Baseline {formatEnergy(b.unserved_critical_energy_kwh)}</dd>
+          <dd className="mt-1 text-xs text-fg-subtle tabular">Without GridWise: {formatEnergy(b.unserved_critical_energy_kwh)}</dd>
         </div>
       </dl>
 
@@ -62,7 +62,7 @@ export function ResilienceSnapshot({ run, preset, search }: ResilienceSnapshotPr
           <p className="text-xs">
             <span className={preset && preset.outage_hours.length > 0 ? 'text-danger' : 'text-fg-muted'}>{facts.outage}</span>
             <span className="text-fg-subtle"> · </span>
-            <span className={facts.solar === 'Solar as forecast' ? 'text-fg-muted' : 'text-warning'}>{facts.solar}</span>
+            <span className={facts.solar === 'Normal sunshine' ? 'text-fg-muted' : 'text-warning'}>{facts.solar}</span>
           </p>
         )}
         <DisruptionTimeline scenario={run.scenario} />

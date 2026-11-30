@@ -22,7 +22,7 @@ export function DisruptionTimeline({ scenario }: { scenario: CampusScenario }) {
           const label = [
             formatHourRange(hour),
             down ? 'grid outage' : 'grid available',
-            reduced ? `solar at ${Math.round(multiplier * 100)}% of forecast` : null,
+            reduced ? `only ${Math.round(multiplier * 100)}% of normal sun` : null,
           ]
             .filter(Boolean)
             .join(', ')
@@ -54,17 +54,17 @@ export function DisruptionTimeline({ scenario }: { scenario: CampusScenario }) {
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-fg-muted" aria-label="Timeline legend">
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-3 w-3.5 rounded-[2px] bg-danger/80" />
-          Grid outage
+          Blackout
         </li>
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden className="h-3 w-3.5 rounded-[2px] bg-surface-700" />
-          Grid available
+          Grid on
         </li>
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden className="relative h-3 w-3.5 overflow-hidden rounded-[2px] bg-surface-700">
             <span className="absolute inset-x-0 bottom-0 h-1 bg-energy-solar/80" />
           </span>
-          Solar below forecast
+          Less sun than usual
         </li>
       </ul>
     </div>

@@ -32,7 +32,7 @@ export interface ContextSnapshot {
 
 export function contextLabel(context: ContextSnapshot): string {
   const what = context.source.kind === 'preset' ? context.source.name : `${context.source.name} (Studio run)`
-  return `${what} · ${context.view} schedule · ${formatHourRange(context.hour)}`
+  return `${what} · ${context.view === 'optimized' ? 'with GridWise' : 'without GridWise'} · ${formatHourRange(context.hour)}`
 }
 
 /** Two contexts describe the same results (same run, schedule and hour). */

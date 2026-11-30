@@ -55,12 +55,12 @@ describe('outage spans', () => {
 
 describe('preset facts come only from the preset summary', () => {
   it('describes outage and solar changes', () => {
-    expect(presetFacts(resiliencePresets[0])).toEqual({ outage: 'No grid outage', solar: 'Solar as forecast' })
-    expect(presetFacts(resiliencePresets[1]).outage).toBe('3 h grid outage, 18:00–21:00')
-    expect(presetFacts(resiliencePresets[2]).solar).toBe('Solar 30% below forecast, 10:00–13:00')
+    expect(presetFacts(resiliencePresets[0])).toEqual({ outage: 'No blackout', solar: 'Normal sunshine' })
+    expect(presetFacts(resiliencePresets[1]).outage).toBe('3 h blackout, 18:00–21:00')
+    expect(presetFacts(resiliencePresets[2]).solar).toBe('30% less sun than expected, 10:00–13:00')
     expect(
       presetFacts({ ...resiliencePresets[2], solar_multiplier: 0.6, solar_multiplier_hours: Array.from({ length: 24 }, (_, h) => h) }).solar,
-    ).toBe('Solar 40% below forecast, all day')
+    ).toBe('40% less sun than expected, all day')
   })
   it('splits lettered names and leaves others alone', () => {
     expect(splitPresetName('C - Extended grid failure')).toEqual({ letter: 'C', title: 'Extended grid failure' })
@@ -98,16 +98,16 @@ describe('compareValues', () => {
 describe('trade-off notes state measured differences only', () => {
   it('reports the critical gain, the flexible cost, equal totals, battery and cost', () => {
     const notes = tradeOffNotes(run).join(' ')
-    expect(notes).toContain('20.0 kWh less critical load unserved')
-    expect(notes).toContain('20.0 kWh more flexible load')
-    expect(notes).toContain('Total energy served is the same in both schedules')
-    expect(notes).toContain('250.0 kWh more stored energy')
+    expect(notes).toContain('GridWise loses 20.0 kWh less essential power')
+    expect(notes).toContain('pauses 20.0 kWh more of the less urgent use')
+    expect(notes).toContain('The total power delivered is the same either way')
+    expect(notes).toContain('250.0 kWh more energy left')
     expect(notes).toContain('₹500 higher')
   })
   it('says so when nothing differs in service', () => {
     const normal = makeResilienceRun('normal')
     const notes = tradeOffNotes(normal)
-    expect(notes.join(' ')).not.toContain('critical load unserved')
+    expect(notes.join(' ')).not.toContain('essential power')
     expect(notes.join(' ')).toContain('₹1,000 lower')
   })
 })
@@ -124,7 +124,7 @@ describe('Resilience Center model', () => {
   })
 
   it('states the outcome, and claims a proven minimum only when the solver proved one', () => {
-    expect(outcomeSentence(run)).toBe('All critical load is served. To protect it, 350.0 kWh of flexible load is not served.')
+    expect(outcomeSentence(run)).toBe('Essential buildings keep full power. To make that possible, 350.0 kWh of less urgent use is paused.')
     const atRisk = {
       ...run,
       resilience: {
@@ -132,23 +132,23 @@ describe('Resilience Center model', () => {
         optimized: { ...run.resilience.optimized, resilience_status: 'critical_load_at_risk', unserved_critical_energy_kwh: 61.83 },
       },
     } as OptimizationRunResponse
-    expect(outcomeSentence(atRisk)).toContain('61.8 kWh of critical demand cannot be served, the smallest shortfall')
+    expect(outcomeSentence(atRisk)).toContain('61.8 kWh of essential power is lost, the smallest loss')
     const unproven = { ...atRisk, solver: { ...atRisk.solver, proven_optimal: false } } as OptimizationRunResponse
-    expect(outcomeSentence(unproven)).toBe('61.8 kWh of critical demand cannot be served.')
-    expect(outcomeSentence(makeResilienceRun('normal'))).toContain('Every critical and flexible load')
+    expect(outcomeSentence(unproven)).toBe('61.8 kWh of essential power is lost.')
+    expect(outcomeSentence(makeResilienceRun('normal'))).toContain('Every building and every electric car')
   })
 
   it('compares every metric with the right verdict and never assumes improvement', () => {
     const rows = Object.fromEntries(comparisonRows(run).map((row) => [row.label, row]))
-    expect(rows['Critical energy unserved']).toMatchObject({ baseline: '20.0 kWh', optimized: '0.0 kWh', change: '−20.0 kWh', verdict: 'improved' })
-    expect(rows['Flexible energy unserved']).toMatchObject({ change: '+20.0 kWh', verdict: 'worsened' })
-    expect(rows['Total operating cost']).toMatchObject({ baseline: '₹30,000', optimized: '₹30,500', verdict: 'worsened' })
-    expect(rows['Battery at end of day'].verdict).toBe('neutral')
-    expect(rows['Critical load served']).toMatchObject({ baseline: '98.8%', optimized: '100.0%', change: '+1.2 pp', verdict: 'improved' })
+    expect(rows['Essential power lost']).toMatchObject({ baseline: '20.0 kWh', optimized: '0.0 kWh', change: '−20.0 kWh', verdict: 'improved' })
+    expect(rows['Less urgent use paused']).toMatchObject({ change: '+20.0 kWh', verdict: 'worsened' })
+    expect(rows['Total running cost']).toMatchObject({ baseline: '₹30,000', optimized: '₹30,500', verdict: 'worsened' })
+    expect(rows['Battery left at end of day'].verdict).toBe('neutral')
+    expect(rows['Essential power kept on']).toMatchObject({ baseline: '98.8%', optimized: '100.0%', change: '+1.2 pts', verdict: 'improved' })
     // Every change between two percentages is in percentage points.
-    expect(rows['Critical load reliability'].change).toMatch(/ pp$/)
-    expect(rows['Total load served']).toMatchObject({ change: '0.0 pp', verdict: 'unchanged' })
-    expect(rows['EV shortfall']).toMatchObject({ change: '0.0 kWh', verdict: 'unchanged' })
-    expect(rows['Value of unserved energy'].assumption?.description).toContain('₹200 per kWh')
+    expect(rows['Hours with essentials fully on'].change).toMatch(/ pts$/)
+    expect(rows['All power needs met']).toMatchObject({ change: '0.0 pts', verdict: 'unchanged' })
+    expect(rows['EV charging missed']).toMatchObject({ change: '0.0 kWh', verdict: 'unchanged' })
+    expect(rows['Cost of lost power'].assumption?.description).toContain('₹200 per kWh')
   })
 })

@@ -96,12 +96,12 @@ export function presetFacts(preset: PresetSummary): { outage: string; solar: str
   const outageCount = preset.outage_hours.length
   const outage =
     outageCount === 0
-      ? 'No grid outage'
-      : `${outageCount} h grid outage, ${formatHourSpans(preset.outage_hours)}`
+      ? 'No blackout'
+      : `${outageCount} h blackout, ${formatHourSpans(preset.outage_hours)}`
   const reduced = preset.solar_multiplier < 1 && preset.solar_multiplier_hours.length > 0
   const cut = Math.round((1 - preset.solar_multiplier) * 100)
   const when = preset.solar_multiplier_hours.length === 24 ? 'all day' : formatHourSpans(preset.solar_multiplier_hours)
-  return { outage, solar: reduced ? `Solar ${cut}% below forecast, ${when}` : 'Solar as forecast' }
+  return { outage, solar: reduced ? `${cut}% less sun than expected, ${when}` : 'Normal sunshine' }
 }
 
 /** Splits "C - Extended grid failure" into a letter and a title; other names pass through. */
@@ -178,35 +178,35 @@ export function tradeOffNotes(run: OptimizationRunResponse): string[] {
   const total = b.total_unserved_energy_kwh - o.total_unserved_energy_kwh
 
   if (critical > tol) {
-    notes.push(`The optimized schedule leaves ${formatEnergy(critical)} less critical load unserved than the baseline.`)
+    notes.push(`GridWise loses ${formatEnergy(critical)} less essential power than running without it.`)
   } else if (critical < -tol) {
-    notes.push(`The optimized schedule leaves ${formatEnergy(-critical)} more critical load unserved than the baseline.`)
+    notes.push(`GridWise loses ${formatEnergy(-critical)} more essential power than running without it.`)
   }
   if (flexible > tol) {
-    notes.push(`It curtails ${formatEnergy(flexible)} more flexible load than the baseline.`)
+    notes.push(`To do that, it pauses ${formatEnergy(flexible)} more of the less urgent use.`)
   } else if (flexible < -tol) {
-    notes.push(`It curtails ${formatEnergy(-flexible)} less flexible load than the baseline.`)
+    notes.push(`It also pauses ${formatEnergy(-flexible)} less of the less urgent use.`)
   }
   if (Math.abs(total) <= tol && (Math.abs(critical) > tol || Math.abs(flexible) > tol)) {
-    notes.push('Total energy served is the same in both schedules: the difference is which loads receive it.')
+    notes.push('The total power delivered is the same either way: the difference is who gets it.')
   } else if (Math.abs(total) > tol) {
     notes.push(
-      `In total the optimized schedule serves ${formatEnergy(Math.abs(total))} ${total > 0 ? 'more' : 'less'} energy than the baseline.`,
+      `In total GridWise delivers ${formatEnergy(Math.abs(total))} ${total > 0 ? 'more' : 'less'} energy than running without it.`,
     )
   }
 
   const socDelta = o.battery_final_soc_kwh - b.battery_final_soc_kwh
   if (Math.abs(socDelta) > tol) {
     notes.push(
-      `The battery ends the day with ${formatEnergy(Math.abs(socDelta))} ${socDelta > 0 ? 'more' : 'less'} stored energy in the optimized schedule.`,
+      `With GridWise the battery ends the day with ${formatEnergy(Math.abs(socDelta))} ${socDelta > 0 ? 'more' : 'less'} energy left.`,
     )
   }
   const cost = run.improvement.total_operating_cost_inr
   if (cost.verdict === 'worsened') {
-    notes.push(`The optimized operating cost is ${formatInr(cost.absolute_change)} higher than the baseline.`)
+    notes.push(`With GridWise the running cost is ${formatInr(cost.absolute_change)} higher.`)
   } else if (cost.verdict === 'improved') {
-    notes.push(`The optimized operating cost is ${formatInr(-cost.absolute_change)} lower than the baseline.`)
+    notes.push(`With GridWise the running cost is ${formatInr(-cost.absolute_change)} lower.`)
   }
-  if (notes.length === 0) notes.push('Both schedules serve all load; they differ only in cost and battery use.')
+  if (notes.length === 0) notes.push('Both ways, every building gets its power; they differ only in cost and battery use.')
   return notes
 }

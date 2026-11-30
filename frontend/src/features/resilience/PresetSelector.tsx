@@ -96,21 +96,21 @@ export function PresetSelector({ presets, outcomes, selected, onSelect }: Preset
               <span className={cn('block', preset.outage_hours.length > 0 ? 'text-danger' : 'text-fg-muted')}>
                 {facts.outage}
               </span>
-              <span className={cn('block', facts.solar === 'Solar as forecast' ? 'text-fg-muted' : 'text-warning')}>
+              <span className={cn('block', facts.solar === 'Normal sunshine' ? 'text-fg-muted' : 'text-warning')}>
                 {facts.solar}
               </span>
             </span>
             <span className="mt-auto pt-1">
-              <span className="mb-1 block text-[11px] text-fg-subtle">Measured outcome, optimized</span>
+              <span className="mb-1 block text-[11px] text-fg-subtle">Result with GridWise</span>
               {outcome?.data ? (
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <ResilienceStatusPill status={outcome.data.resilience.optimized.resilience_status} />
                   <span className="text-[11px] text-fg-muted tabular">
-                    {formatPercent(outcome.data.resilience.optimized.critical_load_served_percentage)} critical served
+                    {formatPercent(outcome.data.resilience.optimized.critical_load_served_percentage)} essential power kept
                   </span>
                 </span>
               ) : outcome?.isError ? (
-                <StatusPill tone="neutral">Outcome unavailable</StatusPill>
+                <StatusPill tone="neutral">Result unavailable</StatusPill>
               ) : (
                 <Skeleton className="h-5 w-32 rounded-full" />
               )}

@@ -24,12 +24,12 @@ import {
 describe('DeltaBadge', () => {
   it('shows the direction of the value and colours by verdict, not by sign', () => {
     render(<DeltaBadge comparison={{ baseline: 467.79, absolute_change: -114.86, verdict: 'improved' }} />)
-    const badge = screen.getByLabelText('−24.6%, better than baseline')
+    const badge = screen.getByLabelText('−24.6%, better than without GridWise')
     expect(badge.className).toContain('text-emerald')
   })
   it('marks a value that went up and got worse', () => {
     render(<DeltaBadge comparison={{ baseline: 5161.7, absolute_change: 7.4, verdict: 'worsened' }} />)
-    expect(screen.getByLabelText('+0.1%, worse than baseline').className).toContain('text-danger')
+    expect(screen.getByLabelText('+0.1%, worse than without GridWise').className).toContain('text-danger')
   })
   it('falls back to the absolute change when the baseline is zero', () => {
     render(
@@ -38,16 +38,16 @@ describe('DeltaBadge', () => {
         formatAbsolute={(v) => `${v.toFixed(1)} kWh`}
       />,
     )
-    expect(screen.getByLabelText('+12.5 kWh, worse than baseline')).toBeTruthy()
+    expect(screen.getByLabelText('+12.5 kWh, worse than without GridWise')).toBeTruthy()
   })
 
   it('shows solver noise as "Same", never as an improvement (preset E peak: 470.0 kW, −0.000001 kW)', () => {
     render(<DeltaBadge comparison={{ baseline: 470, absolute_change: -0.000001, verdict: 'improved' }} />)
-    const badge = screen.getByLabelText('Same as baseline')
+    const badge = screen.getByLabelText('Same as without GridWise')
     expect(badge.textContent).toBe('Same')
     expect(badge.className).not.toContain('text-emerald')
     expect(badge.dataset.verdict).toBe('unchanged')
-    expect(screen.queryByLabelText(/better than baseline/)).toBeNull()
+    expect(screen.queryByLabelText(/better than without GridWise/)).toBeNull()
   })
 
   it('treats exactly zero and changes below display precision as "Same", but keeps real small changes', () => {
@@ -55,12 +55,12 @@ describe('DeltaBadge', () => {
     expect(screen.getByText('Same')).toBeTruthy()
     // 0.04% rounds to 0.0%: not a visible change.
     rerender(<DeltaBadge comparison={{ baseline: 100, absolute_change: 0.04, verdict: 'worsened' }} />)
-    expect(screen.getByLabelText('Same as baseline')).toBeTruthy()
+    expect(screen.getByLabelText('Same as without GridWise')).toBeTruthy()
     // 0.05% rounds to 0.1%: shown, with the backend's verdict.
     rerender(<DeltaBadge comparison={{ baseline: 100, absolute_change: 0.05, verdict: 'worsened' }} />)
-    expect(screen.getByLabelText('+0.1%, worse than baseline').className).toContain('text-danger')
+    expect(screen.getByLabelText('+0.1%, worse than without GridWise').className).toContain('text-danger')
     rerender(<DeltaBadge comparison={{ baseline: 100, absolute_change: -0.06, verdict: 'improved' }} />)
-    expect(screen.getByLabelText('−0.1%, better than baseline').className).toContain('text-emerald')
+    expect(screen.getByLabelText('−0.1%, better than without GridWise').className).toContain('text-emerald')
   })
 
   it('keeps percentage points for a value that is already a percentage', () => {
@@ -68,12 +68,12 @@ describe('DeltaBadge', () => {
     const { rerender } = render(
       <DeltaBadge display="absolute" formatAbsolute={pp} comparison={{ baseline: 30.1, absolute_change: -1.02, verdict: 'worsened' }} />,
     )
-    expect(screen.getByLabelText('−1.0 pp, worse than baseline')).toBeTruthy()
+    expect(screen.getByLabelText('−1.0 pp, worse than without GridWise')).toBeTruthy()
     rerender(<DeltaBadge display="absolute" formatAbsolute={pp} comparison={{ baseline: 30.1, absolute_change: 0.02, verdict: 'improved' }} />)
-    expect(screen.getByLabelText('Same as baseline')).toBeTruthy()
+    expect(screen.getByLabelText('Same as without GridWise')).toBeTruthy()
     // "0.5 pp" is not zero, even though it starts with "0".
     rerender(<DeltaBadge display="absolute" formatAbsolute={pp} comparison={{ baseline: 30.1, absolute_change: 0.5, verdict: 'improved' }} />)
-    expect(screen.getByLabelText('+0.5 pp, better than baseline')).toBeTruthy()
+    expect(screen.getByLabelText('+0.5 pp, better than without GridWise')).toBeTruthy()
   })
 })
 
@@ -91,16 +91,16 @@ describe('isNegligibleChange', () => {
 describe('status pills', () => {
   it('labels every resilience status in plain language', () => {
     const { rerender } = render(<ResilienceStatusPill status="fully_served" />)
-    expect(screen.getByText('Fully served')).toBeTruthy()
+    expect(screen.getByText('Everything powered')).toBeTruthy()
     rerender(<ResilienceStatusPill status="critical_load_at_risk" />)
-    expect(screen.getByText('Critical load at risk').closest('span')?.className).toContain('text-danger')
+    expect(screen.getByText('Essentials at risk').closest('span')?.className).toContain('text-danger')
   })
   it('never calls a time-limited solution optimal', () => {
     const { rerender } = render(<SolverStatusPill status="optimal" />)
-    expect(screen.getByText('Proven optimal')).toBeTruthy()
+    expect(screen.getByText('Best plan (proven)')).toBeTruthy()
     rerender(<SolverStatusPill status="time_limit_feasible" />)
-    expect(screen.getByText('Feasible, not proven optimal')).toBeTruthy()
-    expect(screen.queryByText('Proven optimal')).toBeNull()
+    expect(screen.getByText('Good plan, not proven best')).toBeTruthy()
+    expect(screen.queryByText('Best plan (proven)')).toBeNull()
   })
 })
 

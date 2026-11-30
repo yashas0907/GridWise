@@ -9,10 +9,10 @@ export function ContextCard({ target, className }: { target: CopilotTarget; clas
   const outage = run.scenario.grid.availability.flatMap((up, hour) => (up ? [] : [hour]))
   const gridDown = !run.scenario.grid.availability[context.hour]
   const rows: Array<[string, string, string?]> = [
-    ['Results', context.source.kind === 'preset' ? `Preset: ${context.source.name}` : `${context.source.name}, submitted in the Studio`],
-    ['Schedule', context.view === 'optimized' ? 'Optimized' : 'Baseline (rule-based)'],
-    ['Hour', `${formatHourRange(context.hour)}${gridDown ? ', grid outage' : ''}`, gridDown ? 'text-danger' : undefined],
-    ['Grid outage', outage.length > 0 ? formatHourSpans(outage) : 'None'],
+    ['Results', context.source.kind === 'preset' ? `Scenario: ${context.source.name}` : `${context.source.name}, run in the Studio`],
+    ['Showing', context.view === 'optimized' ? 'With GridWise' : 'Without GridWise (simple rules)'],
+    ['Hour', `${formatHourRange(context.hour)}${gridDown ? ', blackout' : ''}`, gridDown ? 'text-danger' : undefined],
+    ['Blackout', outage.length > 0 ? formatHourSpans(outage) : 'None'],
     ['Battery', `${formatEnergy(run.scenario.battery.capacity_kwh, 0)}, ${run.scenario.battery.max_discharge_kw} kW`],
   ]
   return (

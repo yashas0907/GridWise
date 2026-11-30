@@ -46,7 +46,7 @@ function renderAt(path: string) {
 
 const runBodies = (fetchMock: ReturnType<typeof backend>) =>
   fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run')).map(([, init]) => String(init?.body))
-const ready = () => screen.findByRole('heading', { level: 2, name: 'What did the optimizer change?' }, PAGE)
+const ready = () => screen.findByRole('heading', { level: 2, name: 'What did GridWise change?' }, PAGE)
 const matrix = () => screen.findByRole('table', { name: 'Five presets, baseline and optimized' }, PAGE)
 
 /** Pretend to be a screen of the given width class (jsdom has no layout or media queries). */
@@ -93,14 +93,14 @@ describe('data', () => {
   it('solves nothing again after the Resilience Center has run the presets', async () => {
     const fetchMock = backend()
     const router = renderAt('/resilience')
-    await screen.findByRole('heading', { name: 'Why critical load comes first' }, PAGE)
-    await screen.findAllByText('Measured outcome, optimized', {}, PAGE)
+    await screen.findByRole('heading', { name: 'Why essential buildings come first' }, PAGE)
+    await screen.findAllByText('Result with GridWise', {}, PAGE)
     await new Promise((resolve) => setTimeout(resolve, 50))
     const before = runBodies(fetchMock).length
     expect(before).toBe(5)
     await router.navigate('/analytics')
     // Two workspaces load their code here; a cold run on a slow machine needs more than 5 s.
-    await screen.findByRole('heading', { level: 2, name: 'What did the optimizer change?' }, { timeout: 15_000 })
+    await screen.findByRole('heading', { level: 2, name: 'What did GridWise change?' }, { timeout: 15_000 })
     await matrix()
     expect(runBodies(fetchMock)).toHaveLength(before)
   }, 30_000)
@@ -132,8 +132,8 @@ describe('context and navigation', () => {
     const router = renderAt('/analytics?preset=evening_grid_failure&view=baseline')
     await ready()
     expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('evening_grid_failure')
-    expect(screen.getByRole('radio', { name: 'Baseline' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText(/Hour by hour for the baseline schedule/)).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Without GridWise' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText(/Hour by hour, without GridWise/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Scenario'), { target: { value: 'normal_day' } })
     expect(router.state.location.search).toContain('preset=normal_day')
   })
@@ -143,7 +143,7 @@ describe('context and navigation', () => {
     renderAt('/analytics')
     await ready()
     const findings = screen.getByText('Key findings').closest('section') as HTMLElement
-    expect(within(findings).getByText(/^Against the rule-based baseline, the optimized plan/)).toBeTruthy()
+    expect(within(findings).getByText(/^Compared with running the campus without GridWise, the GridWise plan/)).toBeTruthy()
     const more = screen.getByText(/^More energy detail/).closest('details') as HTMLDetailsElement
     expect(more.open).toBe(false)
     expect(within(more).getByText('Hourly heatmap')).toBeTruthy()
@@ -156,7 +156,7 @@ describe('context and navigation', () => {
     const nav = screen.getByRole('navigation', { name: 'Analytics sections' })
     const links = within(nav).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['#overview', '#energy', '#economics', '#carbon', '#resilience', '#scenarios', '#assumptions', '#exports'])
-    for (const name of ['What did the optimizer change?', 'When does the campus draw on the grid?', 'What drives the bill?', 'Where do the emissions come from?', 'Is critical load protected, and at what cost?', 'How do the five scenarios compare?', 'Assumptions and warnings', 'Exports']) {
+    for (const name of ['What did GridWise change?', 'When does the campus use the grid?', 'What makes up the bill?', 'Where does the carbon come from?', 'Do essential buildings stay powered?', 'How do the five scenarios compare?', 'Good to know', 'Downloads']) {
       const heading = screen.getByRole('heading', { level: 2, name })
       expect(heading.closest('section')?.getAttribute('aria-labelledby')).toBe(heading.id)
     }
@@ -176,24 +176,24 @@ describe('honesty', () => {
     backend()
     renderAt('/analytics')
     await ready()
-    expect(screen.getByText('Scenario analytics: five simulated 24-hour presets solved by the optimizer. Not historical or measured data.')).toBeTruthy()
+    expect(screen.getByText('Five simulated days on an example campus, each planned by GridWise. Not real or historical data.')).toBeTruthy()
     expect(screen.getByText(/The hourly carbon intensities are synthetic scenario inputs/)).toBeTruthy()
-    expect(screen.getByText(/no source is attributed to any building/)).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Not billed costs' })).toBeTruthy()
+    expect(screen.getByText(/as day totals/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Costs that are never billed' })).toBeTruthy()
   })
 
   it('shows energy served with every bill, flags battery shortfalls, and keeps worse results worse', async () => {
     backend()
     renderAt('/analytics?preset=evening_grid_failure')
     await matrix()
-    expect(screen.getByText(/Compare costs together with the energy served/)).toBeTruthy()
+    expect(screen.getByText(/Read the bill together with the energy delivered/)).toBeTruthy()
     const b = document.querySelector('tr[data-preset="evening_grid_failure"][data-schedule="optimized"]') as HTMLElement
     const cells = within(b).getAllByRole('cell').map((cell) => cell.textContent)
     expect(cells[0]).toBe('₹28,600Worse')
     expect(cells[1]).toBe('4,570 kWh')
-    expect(screen.getAllByText(/Baseline ends 250.0 kWh short of its battery requirement: its bill is not like for like/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Without GridWise the battery ends 250.0 kWh emptier than it must: its bill is not a fair comparison/).length).toBeGreaterThan(0)
     // The economics section repeats the backend's bill caveat for the selected preset.
-    expect(screen.getAllByText(/part of its lower bill is energy borrowed from the battery/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/part of that lower bill is battery energy borrowed/).length).toBeGreaterThan(0)
   })
 
   it('reports whether hourly sums match the backend totals', async () => {
@@ -222,10 +222,10 @@ describe('tables for every chart', () => {
     backend()
     renderAt('/analytics?preset=evening_grid_failure')
     await ready()
-    expect(screen.getByRole('table', { name: 'Energy charge by hour, both schedules' })).toBeTruthy()
-    expect(screen.getByRole('table', { name: 'Emissions by hour, both schedules' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Energy charge by hour, with and without GridWise' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Emissions by hour, with and without GridWise' })).toBeTruthy()
     expect(screen.getByRole('table', { name: 'Hourly load service, optimized schedule (kW)' })).toBeTruthy()
-    expect(screen.getByRole('table', { name: /Hourly energy flows, optimized schedule/ })).toBeTruthy()
+    expect(screen.getByRole('table', { name: /Hourly energy flows, with GridWise/ })).toBeTruthy()
     expect(screen.getByRole('table', { name: 'Resilience, baseline against optimized' })).toBeTruthy()
     expect(screen.getAllByText('Worse').length).toBeGreaterThan(0)
   })

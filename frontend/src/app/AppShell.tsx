@@ -53,7 +53,7 @@ function ActiveScenario() {
         </span>
       )}
       <span className={cn('truncate', letter && 'max-sm:sr-only')}>{title}</span>
-      <span className="hidden shrink-0 text-fg-subtle xl:inline">· {stored.view === 'baseline' ? 'Baseline' : 'Optimized'} schedule</span>
+      <span className="hidden shrink-0 text-fg-subtle xl:inline">· {stored.view === 'baseline' ? 'Without GridWise' : 'With GridWise'}</span>
     </p>
   )
 }
@@ -176,7 +176,7 @@ function Shell() {
         <SidebarNav />
         <div className="space-y-3 border-t border-line px-3 pt-4">
           <p className="text-[12.5px] leading-snug text-fg-subtle">
-            A simulated campus on synthetic data. GridWise controls no real equipment.
+            A simulated example campus. GridWise doesn’t control any real equipment.
           </p>
           <ConnectionIndicator />
         </div>

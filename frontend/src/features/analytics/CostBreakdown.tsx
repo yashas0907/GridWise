@@ -18,7 +18,7 @@ import {
   type TotalCheck,
 } from './analyticsModel'
 
-const LABEL: Record<ScheduleView, string> = { baseline: 'Baseline', optimized: 'Optimized' }
+const LABEL: Record<ScheduleView, string> = { baseline: 'Without GridWise', optimized: 'With GridWise' }
 
 /** "Sum of hourly values = backend total" with a visible tick or warning. */
 export function CheckLine({ label, check, format }: { label: string; check: TotalCheck; format: (v: number) => string }) {
@@ -115,7 +115,7 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-        Optimized against baseline, total billed cost:
+        Electricity bill, with GridWise vs without:
         <DeltaBadge comparison={run.improvement.total_billed_cost_inr} />
         <span className="text-xs text-fg-subtle">{BILL_PER_KWH_FORMULA}.</span>
       </div>
@@ -128,17 +128,17 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
       <MoreDetail label="Energy charge hour by hour, with the check against the backend total">
       <Panel
         title="Energy charge by hour"
-        description="Grid import × tariff × 1 h, for both schedules. The demand charge is set by a single hour: the day’s highest grid import (marked “Peak”)."
+        description="Grid power × price × 1 h, with and without GridWise. The peak charge is set by a single hour: the day’s highest grid import (marked “Peak”)."
       >
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Legend">
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, var(--chart-baseline) 0 2px, transparent 2px 5px)' }} /> Baseline (hatched)
+            <span aria-hidden className="h-3 w-3.5 rounded-[2px] border border-fg-subtle" style={{ backgroundImage: 'repeating-linear-gradient(45deg, var(--chart-baseline) 0 2px, transparent 2px 5px)' }} /> Without GridWise (striped)
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-3 w-3.5 rounded-[2px]" style={{ backgroundColor: ENERGY_COLORS.grid }} /> Optimized
+            <span aria-hidden className="h-3 w-3.5 rounded-[2px]" style={{ backgroundColor: ENERGY_COLORS.grid }} /> With GridWise
           </li>
           <li className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-0.5 w-4 border-t-2 border-dashed" style={{ borderColor: ENERGY_COLORS.unservedFlexible }} /> Peak hour of the {view} schedule
+            <span aria-hidden className="h-0.5 w-4 border-t-2 border-dashed" style={{ borderColor: ENERGY_COLORS.unservedFlexible }} /> Peak hour {view === 'optimized' ? 'with' : 'without'} GridWise
           </li>
         </ul>
         <ChartSlot kind="hourlyCost" run={run} view={view} hour={hour} onHour={onHour} label="Energy charge by hour, baseline and optimized. The table below has every value." />
@@ -150,10 +150,10 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
         <details className="mt-3">
           <summary className="cursor-pointer text-sm text-accent hover:underline">Show energy charge by hour as a table</summary>
           <div tabIndex={0} role="region" aria-label="Energy charge by hour, scrollable" className="mt-2 max-w-full overflow-x-auto">
-            <table className="w-full min-w-[560px] text-xs" aria-label="Energy charge by hour, both schedules">
+            <table className="w-full min-w-[560px] text-xs" aria-label="Energy charge by hour, with and without GridWise">
               <thead className="text-fg-subtle">
                 <tr>
-                  {['Hour', 'Tariff (₹/kWh)', 'Baseline grid (kW)', 'Baseline charge (₹)', 'Optimized grid (kW)', 'Optimized charge (₹)'].map((h) => (
+                  {['Hour', 'Price (₹/kWh)', 'Grid without (kW)', 'Cost without (₹)', 'Grid with GridWise (kW)', 'Cost with (₹)'].map((h) => (
                     <th key={h} scope="col" className="px-2 py-1.5 text-right font-normal first:text-left">
                       {h}
                     </th>
@@ -181,7 +181,7 @@ export function CostBreakdown({ run, view, hour, onHour }: { run: OptimizationRu
 
       </MoreDetail>
 
-      <Panel title="Not billed costs" description="Optimizer objective information. These numbers steer the optimizer; they are never part of any bill.">
+      <Panel title="Costs that are never billed" description="These only guide GridWise’s choices; they are never part of any bill.">
         <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           {SCHEDULES.map((schedule) => {
             const m = schedule === 'optimized' ? run.optimized_metrics : run.baseline_metrics

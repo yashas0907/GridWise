@@ -9,14 +9,14 @@ describe('situation: the Command Center opening sentences', () => {
     const s = situation(run)
     expect(s.plan).toMatch(/raises the bill by/)
     expect(s.billReason).toBe(
-      'Why the bill is higher: the optimized plan refills the battery to its required end-of-day charge, while the baseline ends 250.0 kWh short, using stored energy it never pays to replace.',
+      'Why the bill is higher: GridWise refills the battery for tomorrow, while without GridWise the battery ends 250.0 kWh emptier, using energy it never pays to replace.',
     )
   })
 
   it('names the combined-cost trade-off when the baseline keeps its battery charge', () => {
     const run = makeResilienceRun('outage')
     run.resilience.baseline.terminal_soc_shortfall_kwh = 0
-    expect(situation(run).billReason).toMatch(/minimizes the bill together with the carbon penalty and battery wear/)
+    expect(situation(run).billReason).toMatch(/also counts carbon and battery wear/)
   })
 
   it('adds no bill reason when the bill falls', () => {

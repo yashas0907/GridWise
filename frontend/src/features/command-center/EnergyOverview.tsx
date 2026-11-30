@@ -12,44 +12,44 @@ const EnergyOverviewChart = lazy(() => import('./EnergyOverviewChart'))
 const MODES = [
   { value: 'balance', label: 'Energy' },
   { value: 'battery', label: 'Battery' },
-  { value: 'tariff', label: 'Tariff' },
+  { value: 'tariff', label: 'Price' },
   { value: 'carbon', label: 'Carbon' },
 ] as const satisfies ReadonlyArray<{ value: OverviewMode; label: string }>
 
-const OUTAGE: LegendItem = { label: 'Grid outage', color: ENERGY_COLORS.unservedCritical, shape: 'band' }
+const OUTAGE: LegendItem = { label: 'Blackout', color: ENERGY_COLORS.unservedCritical, shape: 'band' }
 
 function legendFor(mode: OverviewMode, hasOutage: boolean): LegendItem[] {
   const outage = hasOutage ? [OUTAGE] : []
   switch (mode) {
     case 'balance':
       return [
-        { label: 'Grid import', color: ENERGY_COLORS.grid, shape: 'area' },
+        { label: 'From the grid', color: ENERGY_COLORS.grid, shape: 'area' },
         { label: 'Solar used', color: ENERGY_COLORS.solar, shape: 'area' },
-        { label: 'Battery discharging (above 0) / charging (below 0)', color: ENERGY_COLORS.battery, shape: 'area' },
-        { label: 'Campus demand (buildings + EV)', color: ENERGY_COLORS.critical, shape: 'line' },
+        { label: 'Battery giving (above 0) / filling (below 0)', color: ENERGY_COLORS.battery, shape: 'area' },
+        { label: 'Power the campus needs (buildings + cars)', color: ENERGY_COLORS.critical, shape: 'line' },
         ...outage,
       ]
     case 'battery':
       return [
-        { label: 'Stored energy, kWh (left)', color: ENERGY_COLORS.battery, shape: 'line' },
-        { label: 'Discharging / charging, kW (right)', color: ENERGY_COLORS.battery, shape: 'area' },
-        { label: 'Grid import, kW (right)', color: ENERGY_COLORS.grid, shape: 'line' },
-        { label: 'SOC limits', color: ENERGY_COLORS.battery, shape: 'line' },
+        { label: 'Energy in the battery, kWh (left)', color: ENERGY_COLORS.battery, shape: 'line' },
+        { label: 'Giving / filling, kW (right)', color: ENERGY_COLORS.battery, shape: 'area' },
+        { label: 'From the grid, kW (right)', color: ENERGY_COLORS.grid, shape: 'line' },
+        { label: 'Battery’s safe range', color: ENERGY_COLORS.battery, shape: 'line' },
         ...outage,
       ]
     case 'tariff':
-      return [{ label: 'Tariff, INR/kWh', color: CHART_COLORS.tariff, shape: 'area' }, ...outage]
+      return [{ label: 'Electricity price, INR/kWh', color: CHART_COLORS.tariff, shape: 'area' }, ...outage]
     case 'carbon':
-      return [{ label: 'Grid carbon intensity, kg CO₂e/kWh', color: CHART_COLORS.tariff, shape: 'line' }, ...outage]
+      return [{ label: 'Grid carbon per kWh, kg CO₂e', color: CHART_COLORS.tariff, shape: 'line' }, ...outage]
   }
 }
 
 const DESCRIPTION: Record<OverviewMode, string> = {
   balance:
-    'Where the campus’s energy came from each hour, and how much it needed. A campus-wide total: it does not show which source supplied which building.',
-  battery: 'Stored energy against the battery’s limits, with charging, discharging and grid import.',
-  tariff: 'The scenario’s electricity price for each hour.',
-  carbon: 'The scenario’s grid carbon intensity for each hour.',
+    'Where the campus’s power came from each hour, and how much it needed.',
+  battery: 'How full the battery is, when it fills and when it gives power.',
+  tariff: 'What electricity costs in each hour. Cheaper at night, dearer in the evening.',
+  carbon: 'How much carbon each kWh from the grid emits, hour by hour.',
 }
 
 interface EnergyOverviewProps {
@@ -67,24 +67,24 @@ export function EnergyOverview({ run, view, hour, onHour }: EnergyOverviewProps)
   const unit = mode === 'balance' ? 'kW' : mode === 'battery' ? 'kWh | kW' : mode === 'tariff' ? 'INR per kWh' : 'kg CO₂e per kWh'
   const batteryPower =
     t.battery.mode === 'charging'
-      ? `charging ${formatPower(t.battery.chargeKw)}`
+      ? `filling ${formatPower(t.battery.chargeKw)}`
       : t.battery.mode === 'discharging'
-        ? `discharging ${formatPower(t.battery.dischargeKw)}`
+        ? `giving ${formatPower(t.battery.dischargeKw)}`
         : t.battery.mode
 
   const readout: Array<[string, string]> = [
-    ['Grid import', t.gridAvailable ? formatPower(t.grid.importKw) : 'Outage'],
+    ['From the grid', t.gridAvailable ? formatPower(t.grid.importKw) : 'Blackout'],
     ['Solar used', formatPower(t.solar.usedKw)],
     ['Battery', `${formatEnergy(t.battery.socEndKwh, 0)}, ${batteryPower}`],
-    ['Campus demand', formatPower(t.totalDemandKw)],
-    ['Tariff', t.grid.tariffInrPerKwh === null ? '—' : `${formatInr(t.grid.tariffInrPerKwh, 2)}/kWh`],
+    ['Campus needs', formatPower(t.totalDemandKw)],
+    ['Price', t.grid.tariffInrPerKwh === null ? '—' : `${formatInr(t.grid.tariffInrPerKwh, 2)}/kWh`],
     ['Grid carbon', t.grid.carbonKgPerKwh === null ? '—' : `${formatNumber(t.grid.carbonKgPerKwh, 2)} kg/kWh`],
   ]
 
   return (
     <ChartFrame
-      title="Energy performance"
-      description={`${DESCRIPTION[mode]} ${view === 'optimized' ? 'Optimized' : 'Baseline'} schedule. Select an hour to inspect it; the same hour is marked across this page.`}
+      title="The whole day"
+      description={`${DESCRIPTION[mode]} Shown ${view === 'optimized' ? 'with' : 'without'} GridWise. Click an hour to look closer.`}
       legend={legendFor(mode, hasOutage)}
       actions={<SegmentedControl label="Energy chart" options={MODES} value={mode} onChange={setMode} />}
       height={300}

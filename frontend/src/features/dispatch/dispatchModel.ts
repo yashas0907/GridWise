@@ -17,19 +17,19 @@ export interface Layer {
 }
 
 export const SUPPLY: Layer[] = [
-  { key: 'grid', label: 'Grid import', color: ENERGY_COLORS.grid, values: (s) => s.grid_import_kw },
-  { key: 'solar', label: 'Solar used', color: ENERGY_COLORS.solar, values: (s) => s.solar_used_kw },
-  { key: 'discharge', label: 'Battery discharging', color: ENERGY_COLORS.battery, values: (s) => s.battery_discharge_kw },
-  { key: 'curtailed', label: 'Solar curtailed (not used)', color: ENERGY_COLORS.solar, hatch: true, values: (s) => s.solar_curtailed_kw },
+  { key: 'grid', label: 'From the grid', color: ENERGY_COLORS.grid, values: (s) => s.grid_import_kw },
+  { key: 'solar', label: 'Solar', color: ENERGY_COLORS.solar, values: (s) => s.solar_used_kw },
+  { key: 'discharge', label: 'From the battery', color: ENERGY_COLORS.battery, values: (s) => s.battery_discharge_kw },
+  { key: 'curtailed', label: 'Solar wasted (not used)', color: ENERGY_COLORS.solar, hatch: true, values: (s) => s.solar_curtailed_kw },
 ]
 
 export const USE: Layer[] = [
-  { key: 'critical', label: 'Critical load', color: ENERGY_COLORS.critical, values: (s) => s.critical_served_kw },
-  { key: 'flexible', label: 'Flexible load', color: ENERGY_COLORS.flexible, values: (s) => s.flexible_served_kw },
+  { key: 'critical', label: 'Essential buildings', color: ENERGY_COLORS.critical, values: (s) => s.critical_served_kw },
+  { key: 'flexible', label: 'Flexible buildings', color: ENERGY_COLORS.flexible, values: (s) => s.flexible_served_kw },
   { key: 'ev', label: 'EV charging', color: ENERGY_COLORS.ev, values: (s) => s.ev_charge_kw },
-  { key: 'charge', label: 'Battery charging', color: ENERGY_COLORS.battery, values: (s) => s.battery_charge_kw },
-  { key: 'criticalUnserved', label: 'Critical not served', color: ENERGY_COLORS.unservedCritical, hatch: true, values: (s) => s.critical_unserved_kw },
-  { key: 'flexibleUnserved', label: 'Flexible not served', color: ENERGY_COLORS.unservedFlexible, hatch: true, values: (s) => s.flexible_unserved_kw },
+  { key: 'charge', label: 'Into the battery', color: ENERGY_COLORS.battery, values: (s) => s.battery_charge_kw },
+  { key: 'criticalUnserved', label: 'Essential, without power', color: ENERGY_COLORS.unservedCritical, hatch: true, values: (s) => s.critical_unserved_kw },
+  { key: 'flexibleUnserved', label: 'Flexible, paused', color: ENERGY_COLORS.unservedFlexible, hatch: true, values: (s) => s.flexible_unserved_kw },
 ]
 
 export function scheduleOf(run: OptimizationRunResponse, view: ScheduleView): HourlySchedule {

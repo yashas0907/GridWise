@@ -2,7 +2,7 @@ import { cn } from '../../design'
 import { ENERGY_COLORS } from '../../domain/energy'
 import { formatHourRange, formatHourSpans } from '../../domain/format'
 import { NODE_TITLES } from '../twin/cards'
-import { formatEvidence, type Evidence } from './engine/evidence'
+import { formatEvidence, plainLabel, type Evidence } from './engine/evidence'
 import { evidenceAssets, evidenceHours, evidencePairs } from './engine/visuals'
 
 const ASSETS = ['grid', 'solar', 'battery', 'ev', 'critical', 'flexible'] as const
@@ -29,10 +29,10 @@ export function EvidenceVisual({ evidence, contextHour }: { evidence: Evidence[]
             const max = Math.max(b, o) || 1
             return (
               <div key={pair.key}>
-                <p className="text-[11px] text-fg-muted">{pair.label}</p>
+                <p className="text-[11px] text-fg-muted">{plainLabel(pair.label)}</p>
                 {([
-                  ['Baseline', pair.baseline, b, 'var(--chart-baseline)'],
-                  ['Optimized', pair.optimized, o, 'var(--color-emerald)'],
+                  ['Without GridWise', pair.baseline, b, 'var(--chart-baseline)'],
+                  ['With GridWise', pair.optimized, o, 'var(--color-emerald)'],
                 ] as const).map(([name, e, v, color]) => (
                   <div key={name} className="mt-1 grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-2 text-[11px]">
                     <span className="text-fg-subtle">{name}</span>

@@ -11,6 +11,7 @@ import {
   ErrorPanel,
   Panel,
   SegmentedControl,
+  MoreDetails,
   Skeleton,
   type LegendItem,
 } from '../../design'
@@ -32,7 +33,7 @@ import { ResilienceOverview } from './ResilienceOverview'
 import { presetTarget, useRegisterCopilotContext } from '../copilot/copilotStore'
 
 
-const OUTAGE_LEGEND: LegendItem = { label: 'Grid outage', color: ENERGY_COLORS.unservedCritical, shape: 'band' }
+const OUTAGE_LEGEND: LegendItem = { label: 'Blackout', color: ENERGY_COLORS.unservedCritical, shape: 'band' }
 
 function Results({
   run,
@@ -59,15 +60,16 @@ function Results({
     <>
       <OutageSequence run={run} hour={hour} setHour={setHour} view={view} setView={setView} />
 
-      {intro}
-
-      <section aria-label="Resilience overview">
+      <section aria-label="Blackout overview">
         <ResilienceOverview run={run} />
       </section>
 
+      <MoreDetails title="More details" hint="Hour-by-hour charts, the battery, a full comparison, and why essential buildings come first.">
+      {intro}
+
       <ChartFrame
-        title="Hourly load service"
-        description={`Building demand each hour, split into what the ${view} schedule serves and what it cannot. Click a bar to inspect that hour.`}
+        title="Who got power, hour by hour"
+        description={`What the buildings needed each hour, split into what they got and what they lost, ${view === 'optimized' ? 'with' : 'without'} GridWise. Click a bar to look closer.`}
         legend={[
           ...LOAD_SERIES.map((series) => ({ label: series.label, color: series.color, shape: 'area' as const })),
           ...(hasOutage ? [OUTAGE_LEGEND] : []),
@@ -86,12 +88,12 @@ function Results({
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <ChartFrame
           title="Battery and grid"
-          description="Stored energy against the battery's limits, with charging, discharging and grid import."
+          description="How full the battery is, when it fills and gives power, and how much comes from the grid."
           legend={[
-            { label: 'Stored energy, kWh (left)', color: ENERGY_COLORS.battery, shape: 'line' },
-            { label: 'Discharging / charging, kW (right)', color: ENERGY_COLORS.battery, shape: 'area' },
-            { label: 'Grid import, kW (right)', color: ENERGY_COLORS.grid, shape: 'line' },
-            { label: 'SOC limits', color: CHART_COLORS.tariff, shape: 'line' },
+            { label: 'Energy in the battery, kWh (left)', color: ENERGY_COLORS.battery, shape: 'line' },
+            { label: 'Giving / filling, kW (right)', color: ENERGY_COLORS.battery, shape: 'area' },
+            { label: 'From the grid, kW (right)', color: ENERGY_COLORS.grid, shape: 'line' },
+            { label: 'Battery’s safe range', color: CHART_COLORS.tariff, shape: 'line' },
             ...(hasOutage ? [OUTAGE_LEGEND] : []),
           ]}
           actions={viewToggle}
@@ -100,9 +102,9 @@ function Results({
             <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
               {[
                 ['Start of day', formatEnergy(run.baseline_metrics.battery_initial_soc_kwh)],
-                [`End of day, ${view}`, formatEnergy(viewMetrics.battery_final_soc_kwh)],
-                ['End-of-day requirement', formatEnergy(run.solver.terminal_soc_floor_kwh)],
-                ['Delivered during outages', formatEnergy(viewMetrics.battery_energy_delivered_during_outages_kwh)],
+                [`End of day, ${view === 'optimized' ? 'with' : 'without'} GridWise`, formatEnergy(viewMetrics.battery_final_soc_kwh)],
+                ['Needed for tomorrow', formatEnergy(run.solver.terminal_soc_floor_kwh)],
+                ['Given during blackouts', formatEnergy(viewMetrics.battery_energy_delivered_during_outages_kwh)],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-fg-subtle">{label}</dt>
@@ -112,11 +114,10 @@ function Results({
               <div className="col-span-2 sm:col-span-4">
                 <dt className="sr-only">Limits</dt>
                 <dd className="text-fg-subtle">
-                  Limits: {formatEnergy(battery.capacity_kwh * battery.min_soc_fraction, 0)} to{' '}
-                  {formatEnergy(battery.capacity_kwh * battery.max_soc_fraction, 0)} stored, {battery.max_discharge_kw} kW
-                  maximum discharge.
+                  Safe range: {formatEnergy(battery.capacity_kwh * battery.min_soc_fraction, 0)} to{' '}
+                  {formatEnergy(battery.capacity_kwh * battery.max_soc_fraction, 0)} stored, giving at most {battery.max_discharge_kw} kW.
                   {viewMetrics.terminal_soc_shortfall_kwh > 0.05 &&
-                    ` Ends ${formatEnergy(viewMetrics.terminal_soc_shortfall_kwh)} below the requirement.`}
+                    ` Ends ${formatEnergy(viewMetrics.terminal_soc_shortfall_kwh)} short of what tomorrow needs.`}
                 </dd>
               </div>
             </dl>
@@ -125,29 +126,30 @@ function Results({
           <BatteryChart run={run} view={view} selectedHour={hour} onSelectHour={setHour} />
         </ChartFrame>
 
-        <Panel title="Inspect an hour" description="Both schedules for the selected hour.">
+        <Panel title="Look at one hour" description="The chosen hour, with and without GridWise.">
           <HourInspector run={run} hour={hour} onSelectHour={setHour} />
         </Panel>
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Panel
-          title="Baseline against optimized"
-          description="The rule-based baseline reacts to the outage as it happens; the optimizer plans the whole day."
+          title="Without GridWise vs with GridWise"
+          description="Without GridWise, the campus only reacts once the blackout hits. GridWise plans the whole day ahead."
         >
           <ComparisonTable run={run} />
         </Panel>
         <Panel
-          title="Why critical load comes first"
-          description="The priority order the solver applied, with the optimum it proved at each stage."
+          title="Why essential buildings come first"
+          description="The order GridWise plans in, with the best result it found at each step."
         >
           <PriorityProof run={run} />
         </Panel>
       </div>
 
-      <Panel title="Assumptions and limits" description="What these results do and do not show.">
+      <Panel title="Good to know" description="What these results do and don’t show.">
         <AssumptionsPanel run={run} />
       </Panel>
+      </MoreDetails>
     </>
   )
 }
@@ -182,8 +184,8 @@ export function ResilienceCenterPage() {
           <p className="mt-1 text-sm leading-relaxed text-fg-muted">{summary.description}</p>
           <p className="mt-2 text-xs text-fg-subtle">
             {summary.outage_hours.length > 0
-              ? `Grid down ${formatHourSpans(summary.outage_hours)}.`
-              : 'Grid available all day.'}{' '}
+              ? `Blackout ${formatHourSpans(summary.outage_hours)}.`
+              : 'Grid on all day.'}{' '}
             {scenario.data
               ? `Battery ${formatEnergy(scenario.data.battery.capacity_kwh, 0)}, ${scenario.data.battery.max_discharge_kw} kW.`
               : ''}
@@ -225,7 +227,7 @@ export function ResilienceCenterPage() {
           ) : presets.isError ? (
             <ErrorPanel error={presets.error} onRetry={() => void presets.refetch()} />
           ) : presets.data.length === 0 || !presetId ? (
-            <EmptyState title="No scenarios available" description="The backend returned no resilience presets." />
+            <EmptyState title="No scenarios available" description="The server sent no scenarios." />
           ) : (
             <PresetSelector
               presets={presets.data}

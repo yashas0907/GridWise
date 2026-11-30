@@ -32,10 +32,10 @@ const QUESTIONS = [
   'What happens during this hour?',
   'Why did the bill change?',
   'Why is the peak what it is?',
-  'Why is the optimized carbon result different?',
+  'Why is carbon different with GridWise?',
   'Which loads were protected during an outage?',
   'Why was critical load not fully served?',
-  'Explain the difference between baseline and optimized schedules.',
+  'What is the difference with and without GridWise?',
   'What does the optimizer minimize?',
   'What operational actions should the campus operator consider?',
   'What happens when battery capacity changes?',
@@ -194,7 +194,7 @@ describe('Copilot answers state the verified facts', () => {
   })
 
   it('preset A: the carbon answer shows the extra grid import equals the extra battery loss', () => {
-    const a = answerQuestion('Why is the optimized carbon result different?', { run: live.normal_day, context: presetContext('normal_day') })
+    const a = answerQuestion('Why is carbon different with GridWise?', { run: live.normal_day, context: presetContext('normal_day') })
     expect(fullText(a)).toMatch(/extra grid import .* equals the extra battery loss/)
     const r = live.normal_day
     const intensity = a.evidence.find((e) => e.label.startsWith('Sum over the day of grid import'))!.value as number
@@ -235,8 +235,8 @@ describe('Copilot answers state the verified facts', () => {
   it('operator considerations are labelled as simulated', () => {
     for (const presetId of LIVE_IDS) {
       const a = answerQuestion('What operational actions should the campus operator consider?', { run: live[presetId], context: presetContext(presetId) })
-      expect(plainText(a.summary)).toContain('Simulated consideration')
-      expect(plainText(a.summary)).toContain('GridWise controls no equipment')
+      expect(plainText(a.summary)).toContain('A suggestion from the simulated GridWise plan')
+      expect(plainText(a.summary)).toContain('GridWise doesn’t control real equipment')
       expect(a.considerations.length).toBeGreaterThan(0)
     }
   })

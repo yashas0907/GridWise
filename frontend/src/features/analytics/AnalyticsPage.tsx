@@ -55,7 +55,7 @@ function KeyFindings({ run }: { run: OptimizationRunResponse }) {
   const s = situation(run)
   const sentences = [s.scenario, s.plan, s.billReason, s.caveat].filter((line): line is string => Boolean(line))
   return (
-    <Panel title="Key findings" description="Written from this run’s own numbers by fixed rules. The sections below show the evidence.">
+    <Panel title="Key findings" description="The short version, written from this scenario’s own numbers. The sections below show the proof.">
       <ul className="space-y-2">
         {sentences.map((line) => (
           <li key={line} className="flex gap-2.5 text-[15px] leading-relaxed text-fg">
@@ -124,7 +124,7 @@ export function AnalyticsPage() {
       ) : presets.isError ? (
         <ErrorPanel error={presets.error} onRetry={() => void presets.refetch()} />
       ) : presets.data.length === 0 || !presetId ? (
-        <EmptyState title="No scenarios available" description="The backend returned no presets, so there is nothing to analyse." />
+        <EmptyState title="No scenarios available" description="The server sent no scenarios, so there is nothing to show." />
       ) : (
         <div className="space-y-6">
           <section aria-label="Analytics controls" className="flex flex-col gap-4 rounded-panel border border-line bg-surface-900 px-5 py-4 lg:flex-row lg:items-end lg:justify-between print:hidden">
@@ -146,73 +146,82 @@ export function AnalyticsPage() {
             <ErrorPanel error={selected.query.error} onRetry={() => void selected.query.refetch()} />
           ) : run ? (
             <>
-              <Section id="overview" title="What did the optimizer change?" intro={`${selected.preset.name}: the optimized schedule against the simple rule-based baseline over the whole simulated day.`}>
+              <Section id="overview" title="What did GridWise change?" intro={`${selected.preset.name}: the whole simulated day with GridWise, compared with running it on simple fixed rules.`}>
                 <KeyFindings run={run} />
-                <PerformanceKpis run={run} />
-                <MoreDetail label="Where the day’s energy came from and went">
+                <PerformanceKpis run={run} only={['bill', 'peak', 'carbon']} />
+                <MoreDetail label="More numbers, and where the day’s energy came from and went">
+                  <PerformanceKpis run={run} only={['solarShare', 'cycles']} label="More numbers" />
                   <Panel
                     title="Energy flow over the day"
-                    description="Daily energy into and out of the campus bus, summed from the hourly schedule. Both diagrams share one scale. The bus balances supply and use; it does not say which source fed which load."
+                    description="All the energy that came into the campus over the day, and where it went. Both pictures use the same scale."
                   >
                     <EnergySankey run={run} />
                   </Panel>
-                  <Panel title="Daily energy totals" description="Where the campus’s energy came from and where it went, in total. Campus-wide sums: no source is attributed to any building.">
+                  <Panel title="Daily energy totals" description="Where the campus’s energy came from and where it went, as day totals.">
                     <PairTable rows={energyTotals(run)} caption="Daily energy totals, baseline against optimized" directions="neutral" />
                   </Panel>
                 </MoreDetail>
               </Section>
 
-              <Section id="energy" title="When does the campus draw on the grid?" intro={`Hour by hour for the ${view} schedule. Selected hour: ${formatHourRange(hour)}.`}>
-                <EnergyOverview run={run} view={view} hour={hour} onHour={setHour} />
-                <MoreDetail label="More energy detail: heatmap, ranked grid import, solar and battery, hourly table">
-                  <Panel title="Hourly heatmap" description="Each quantity hour by hour, baseline above optimized. Select a column to choose the hour.">
+              <Section id="energy" title="When does the campus use the grid?" intro={`Hour by hour, ${view === 'optimized' ? 'with' : 'without'} GridWise. Selected hour: ${formatHourRange(hour)}.`}>
+                <MoreDetail label="Show the hour-by-hour chart">
+                  <EnergyOverview run={run} view={view} hour={hour} onHour={setHour} />
+                </MoreDetail>
+                <MoreDetail label="More energy detail: heatmap, busiest hours, solar and battery, hourly table">
+                  <Panel title="Hourly heatmap" description="Each quantity hour by hour: without GridWise on top, with GridWise below. Click a column to pick the hour.">
                     <HourlyHeatmap run={run} hour={hour} onHour={setHour} />
                   </Panel>
                   <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                    <Panel title="How peaky is grid import?" description="The day’s 24 hourly grid imports, largest first. Lower and flatter means the same day with a smaller peak.">
+                    <Panel title="How spiky is grid use?" description="The day’s 24 hours sorted from busiest to quietest. Lower and flatter means a smaller peak.">
                       <LoadDurationCurve run={run} />
                     </Panel>
-                    <Panel title="Solar and battery" description="Solar that was available, used and curtailed, and how hard the battery worked.">
+                    <Panel title="Solar and battery" description="How much sun there was, how much was used or wasted, and how hard the battery worked.">
                       <PairTable rows={solarAndBattery(run)} caption="Solar and battery, baseline against optimized" directions="neutral" />
                     </Panel>
                   </div>
                   <div className="print:hidden">
-                    <Panel title="Hourly data" description={`Every hourly value of the ${view} schedule, the table version of the charts above.`}>
+                    <Panel title="Hourly data" description={`Every hourly number ${view === 'optimized' ? 'with' : 'without'} GridWise: the table behind the charts above.`}>
                       <TwinDataTable run={run} view={view} hour={hour} onSelectHour={setHour} />
                     </Panel>
                   </div>
                 </MoreDetail>
               </Section>
 
-              <Section id="economics" title="What drives the bill?" intro="Energy charge plus demand charge is the bill; adding battery wear gives the operating cost.">
-                <CostBreakdown run={run} view={view} hour={hour} onHour={setHour} />
+              <Section id="economics" title="What makes up the bill?" intro="The bill is the energy you use plus a charge for the day’s peak. Add battery wear and you get the total running cost.">
+                <MoreDetail label="Show the bill breakdown">
+                  <CostBreakdown run={run} view={view} hour={hour} onHour={setHour} />
+                </MoreDetail>
               </Section>
 
-              <Section id="carbon" title="Where do the emissions come from?" intro="Emissions from grid imports, using the scenario’s synthetic hourly grid carbon intensity.">
-                <CarbonAnalysis run={run} view={view} hour={hour} onHour={setHour} />
+              <Section id="carbon" title="Where does the carbon come from?" intro="Only grid power emits carbon here, and how much depends on the hour.">
+                <MoreDetail label="Show the carbon breakdown">
+                  <CarbonAnalysis run={run} view={view} hour={hour} onHour={setHour} />
+                </MoreDetail>
               </Section>
 
-              <Section id="resilience" title="Is critical load protected, and at what cost?" intro="How well critical load is protected, and what that costs in flexible load and EV energy.">
-                <ResilienceAnalytics run={run} view={view} hour={hour} onHour={setHour} />
+              <Section id="resilience" title="Do essential buildings stay powered?" intro="How well essential buildings are protected, and what other use or EV charging is paused to do it.">
+                <MoreDetail label="Show the blackout breakdown">
+                  <ResilienceAnalytics run={run} view={view} hour={hour} onHour={setHour} />
+                </MoreDetail>
               </Section>
             </>
           ) : null}
 
-          <Section id="scenarios" title="How do the five scenarios compare?" intro="The five presets side by side, each solved by the backend. Select a preset name to focus the page on it.">
+          <Section id="scenarios" title="How do the five scenarios compare?" intro="All five scenarios side by side. Click a scenario’s name to focus this page on it.">
             <ScenarioMatrix entries={entries} selected={presetId} onSelect={selectPreset} />
           </Section>
 
           {run && (
-            <Section id="assumptions" title="Assumptions and warnings" intro="What these results do and do not show, and the backend’s own notes for the selected preset.">
-              <Panel>
+            <Section id="assumptions" title="Good to know" intro="What these results do and don’t show, and any warnings for this scenario.">
+              <MoreDetail label="Show assumptions and warnings">
                 <AssumptionsPanel run={run} />
-              </Panel>
+              </MoreDetail>
             </Section>
           )}
 
           {run && presetId && (
             <div className="print:hidden">
-              <Section id="exports" title="Exports" intro="Download exactly what the backend returned, or print this page as a PDF report.">
+              <Section id="exports" title="Downloads" intro="Download the raw numbers, or print this page as a PDF report.">
                 <ExportPanel presetId={presetId} run={run} matrix={matrix} matrixComplete={matrix.length === entries.length && entries.length > 0} />
               </Section>
             </div>

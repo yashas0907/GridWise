@@ -32,9 +32,9 @@ function billReason(run: OptimizationRunResponse): string | null {
   if (run.improvement.total_billed_cost_inr.verdict !== 'worsened') return null
   const shortfall = run.resilience.baseline.terminal_soc_shortfall_kwh
   if (shortfall > 0.05) {
-    return `Why the bill is higher: the optimized plan refills the battery to its required end-of-day charge, while the baseline ends ${formatNumber(shortfall, 1)} kWh short, using stored energy it never pays to replace.`
+    return `Why the bill is higher: GridWise refills the battery for tomorrow, while without GridWise the battery ends ${formatNumber(shortfall, 1)} kWh emptier, using energy it never pays to replace.`
   }
-  return 'Why the bill is higher: the optimizer minimizes the bill together with the carbon penalty and battery wear, so it accepts a slightly higher bill where that lowers the combined cost.'
+  return 'Why the bill is higher: GridWise also counts carbon and battery wear, so it accepts a slightly higher bill when that lowers the total cost.'
 }
 
 export function situation(run: OptimizationRunResponse): Situation {
@@ -42,23 +42,23 @@ export function situation(run: OptimizationRunResponse): Situation {
   const outage = run.scenario.grid.availability.flatMap((up, h) => (up ? [] : [h]))
   const solarCut = run.scenario.solar_multiplier.some((m) => m < 1)
   const scenario =
-    (outage.length > 0 ? `The grid is down ${formatHourSpans(outage)}` : 'The grid is available all day') +
-    (solarCut ? ' and solar runs below forecast in some hours.' : '.')
+    (outage.length > 0 ? `Blackout ${formatHourSpans(outage)}` : 'The grid is on all day') +
+    (solarCut ? ', and the sun is weaker than expected in some hours.' : '.')
 
   const parts = [
-    change(i.peak_grid_demand_kw, 'peak grid demand', (v) => `${formatNumber(v, 1)} kW`),
+    change(i.peak_grid_demand_kw, 'peak grid use', (v) => `${formatNumber(v, 1)} kW`),
     change(i.total_billed_cost_inr, 'the bill', (v) => formatInr(v)),
   ].filter(Boolean)
-  const plan = `Against the rule-based baseline, the optimized plan ${parts.join(' and ')}.`
+  const plan = `Compared with running the campus without GridWise, the GridWise plan ${parts.join(' and ')}.`
 
   const r = run.resilience.optimized
   let caveat: string | null = null
   if (r.resilience_status === 'critical_load_at_risk') {
-    caveat = `Even so, ${formatNumber(r.unserved_critical_energy_kwh, 1)} kWh of critical demand cannot be served during the outage.`
+    caveat = `Even so, essential buildings lose ${formatNumber(r.unserved_critical_energy_kwh, 1)} kWh during the blackout.`
   } else if (r.resilience_status === 'critical_load_protected') {
-    caveat = `Critical load is fully served; ${formatNumber(r.unserved_flexible_energy_kwh, 1)} kWh of flexible load is shed to protect it.`
+    caveat = `Essential buildings stay fully powered; ${formatNumber(r.unserved_flexible_energy_kwh, 1)} kWh of less urgent use is paused to make that possible.`
   } else if (i.carbon_emissions_kg.verdict === 'worsened') {
-    caveat = `Carbon rises slightly (${formatNumber(Math.abs(i.carbon_emissions_kg.absolute_change), 1)} kg CO₂e): every battery cycle loses some energy that the grid replaces.`
+    caveat = `Carbon rises slightly (${formatNumber(Math.abs(i.carbon_emissions_kg.absolute_change), 1)} kg CO₂e): a battery loses a little energy each time it is used, and the grid makes it up.`
   }
   return { scenario, plan, billReason: billReason(run), caveat }
 }

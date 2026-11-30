@@ -6,16 +6,16 @@ import { twinHour } from '../../domain/twin'
 
 const COLUMNS = [
   'Grid',
-  'Grid import',
+  'From the grid',
   'Solar used',
-  'Solar curtailed',
-  'Battery charging',
-  'Battery discharging',
-  'Stored, end of hour (kWh)',
-  'Critical served',
-  'Critical unserved',
-  'Flexible served',
-  'Flexible unserved',
+  'Solar wasted',
+  'Battery filling',
+  'Battery giving',
+  'In the battery, end of hour (kWh)',
+  'Essential, powered',
+  'Essential, without power',
+  'Flexible, powered',
+  'Flexible, paused',
   'EV charging',
 ]
 
@@ -28,7 +28,7 @@ export function TwinDataTable({ run, view, hour, onSelectHour }: { run: Optimiza
   const n = (value: number | null) => formatNumber(value)
   return (
     <div tabIndex={0} role="region" aria-label="Hourly energy flows table, scrollable" className="max-w-full overflow-x-auto rounded-control border border-line">
-      <table className="min-w-[960px] w-full text-xs" aria-label={`Hourly energy flows, ${view} schedule (kW unless stated)`}>
+      <table className="min-w-[960px] w-full text-xs" aria-label={`Hourly energy flows, ${view === 'optimized' ? 'with' : 'without'} GridWise (kW unless stated)`}>
         <thead className="bg-surface-800 text-fg-subtle">
           <tr>
             <th scope="col" className="px-3 py-2 text-left font-medium">

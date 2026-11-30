@@ -3,14 +3,14 @@ import { ENERGY_COLORS } from '../../../domain/energy'
 import { formatHour, formatHourRange, formatPower } from '../../../domain/format'
 
 const METRICS: Array<{ label: string; color: string; values: (s: HourlySchedule) => number[] }> = [
-  { label: 'Grid import', color: ENERGY_COLORS.grid, values: (s) => s.grid_import_kw },
+  { label: 'From the grid', color: ENERGY_COLORS.grid, values: (s) => s.grid_import_kw },
   { label: 'Solar used', color: ENERGY_COLORS.solar, values: (s) => s.solar_used_kw },
-  { label: 'Solar curtailed', color: ENERGY_COLORS.solar, values: (s) => s.solar_curtailed_kw },
-  { label: 'Battery discharging', color: ENERGY_COLORS.battery, values: (s) => s.battery_discharge_kw },
-  { label: 'Battery charging', color: ENERGY_COLORS.battery, values: (s) => s.battery_charge_kw },
+  { label: 'Solar wasted', color: ENERGY_COLORS.solar, values: (s) => s.solar_curtailed_kw },
+  { label: 'Battery giving', color: ENERGY_COLORS.battery, values: (s) => s.battery_discharge_kw },
+  { label: 'Battery filling', color: ENERGY_COLORS.battery, values: (s) => s.battery_charge_kw },
   { label: 'EV charging', color: ENERGY_COLORS.ev, values: (s) => s.ev_charge_kw },
-  { label: 'Critical not served', color: ENERGY_COLORS.unservedCritical, values: (s) => s.critical_unserved_kw },
-  { label: 'Flexible not served', color: ENERGY_COLORS.unservedFlexible, values: (s) => s.flexible_unserved_kw },
+  { label: 'Essential power lost', color: ENERGY_COLORS.unservedCritical, values: (s) => s.critical_unserved_kw },
+  { label: 'Flexible use paused', color: ENERGY_COLORS.unservedFlexible, values: (s) => s.flexible_unserved_kw },
 ]
 const W = 960
 const L = 190
@@ -44,7 +44,7 @@ export function HourlyHeatmap({ run, hour, onHour }: { run: OptimizationRunRespo
           viewBox={`0 0 ${W} ${H}`}
           className="block h-auto w-full min-w-[640px] select-none"
           role="img"
-          aria-label={`Hourly heatmap of ${drawn.map((r) => r.label.toLowerCase()).join(', ')}, baseline and optimized. The values are in the hourly data table.`}
+          aria-label={`Hourly heatmap of ${drawn.map((r) => r.label.toLowerCase()).join(', ')}, without and with GridWise. The values are in the hourly data table.`}
         >
           {drawn.map((r, i) => {
             const y = 10 + i * pairH

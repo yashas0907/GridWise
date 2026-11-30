@@ -107,7 +107,7 @@ describe('Command Center (Phase 4.3: runs the selected preset on first load)', (
     const runs = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run'))
     expect(runs.map(([, init]) => init?.body)).toEqual(['{"preset":"normal_day"}'])
     expect(screen.getByText('₹28,000')).toBeTruthy()
-    expect(screen.getAllByText('Proven optimal').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Best plan (proven)').length).toBeGreaterThan(0)
   })
 
   it('shows the infeasibility explanation from the backend instead of results', async () => {
@@ -119,7 +119,7 @@ describe('Command Center (Phase 4.3: runs the selected preset on first load)', (
     renderAt('/command')
     expect(await screen.findByText('No feasible schedule', {}, PAGE)).toBeTruthy()
     expect(screen.getByText('Hour 18: grid outage.')).toBeTruthy()
-    expect(screen.queryByText('Proven optimal')).toBeNull()
+    expect(screen.queryByText('Best plan (proven)')).toBeNull()
   })
 })
 
@@ -129,6 +129,6 @@ describe('Resilience Center (Phase 4.1: replaces the Phase 4.0 placeholder)', ()
     renderAt('/resilience?preset=extended_grid_failure')
     const selected = await screen.findByRole('radio', { name: /Test preset C/ }, PAGE)
     expect(selected.getAttribute('aria-checked')).toBe('true')
-    expect(await screen.findByRole('heading', { name: 'Why critical load comes first' }, PAGE)).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Why essential buildings come first' }, PAGE)).toBeTruthy()
   })
 })

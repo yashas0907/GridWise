@@ -603,7 +603,7 @@ function Label({ id, data, emphasis }: { id: TwinNodeId; data: TwinHour; emphasi
   const paint = usePaint()
   const card = id === 'bus' ? null : cardModel(id, data, true)
   const value = id === 'bus' ? formatPower(data.bus.supplyKw) : (card?.value ?? '')
-  const badge = id === 'grid' && !data.gridAvailable ? 'Outage' : undefined
+  const badge = id === 'grid' && !data.gridAvailable ? 'Blackout' : undefined
   const theme = useCampusTheme()
   const tex = useMemo(() => labelTexture(id === 'bus' ? 'Switchyard' : NODE_TITLES[id], value, paint(LABEL_TONE[id]), badge, theme), [id, value, badge, theme, paint])
   useEffect(() => () => tex.dispose(), [tex])

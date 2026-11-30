@@ -7,7 +7,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // In development the API is same-origin too: /api is proxied to the local backend.
-  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8000' } },
+  // GRIDWISE_API_PORT lets development point at a backend on another port when 8000 is taken.
+  server: { port: 5173, strictPort: true, proxy: { '/api': `http://127.0.0.1:${process.env.GRIDWISE_API_PORT ?? 8000}` } },
   build: { chunkSizeWarningLimit: 1000 },
   test: {
     environment: 'jsdom',

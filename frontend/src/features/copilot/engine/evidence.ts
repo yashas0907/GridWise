@@ -196,3 +196,27 @@ export function evidenceBuilder(
 }
 
 export type EvidenceBuilder = ReturnType<typeof evidenceBuilder>
+
+const PLAIN_WORDS: Array<[RegExp, string]> = [
+  [/,?\s*optimized( schedule)?$/i, ', with GridWise'],
+  [/,?\s*baseline( schedule)?$/i, ', without GridWise'],
+  [/\boptimized against baseline\b/gi, 'with GridWise vs without'],
+  [/\bTotal billed cost\b/g, 'Electricity bill'],
+  [/\bDemand charge\b/g, 'Peak charge'],
+  [/\bdemand charge\b/g, 'peak charge'],
+  [/\bPeak grid (import|demand)\b/g, 'Peak grid use'],
+  [/\bGrid import\b/g, 'Power from the grid'],
+  [/\bTariff\b/g, 'Price'],
+  [/\bCritical\b/g, 'Essential'],
+  [/\bcritical\b/g, 'essential'],
+  [/\bunserved\b/g, 'not supplied'],
+  [/\bcurtailed\b/g, 'wasted'],
+  [/\bstate of charge\b/gi, 'battery level'],
+  [/\boutages\b/g, 'blackouts'],
+  [/\boutage\b/g, 'blackout'],
+]
+
+/** An evidence label in the interface's plain words (the stored label and field path stay as they are). */
+export function plainLabel(label: string): string {
+  return PLAIN_WORDS.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), label)
+}

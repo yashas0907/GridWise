@@ -241,8 +241,8 @@ export function twinHour(run: OptimizationRunResponse, view: ScheduleView, hour:
       gridAvailable ? gridFlow : { ...gridFlow, direction: 'none', state: 'disconnected' },
       flowFor('solar', 'Solar used', solarUsed, false),
       batteryFlow,
-      flowFor('critical', 'Critical load served', critical.servedKw, true),
-      flowFor('flexible', 'Flexible load served', flexible.servedKw, true),
+      flowFor('critical', 'Essential buildings', critical.servedKw, true),
+      flowFor('flexible', 'Flexible buildings', flexible.servedKw, true),
       flowFor('ev', 'EV charging', evKw, true),
     ],
   }

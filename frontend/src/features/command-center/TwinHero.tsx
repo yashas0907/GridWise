@@ -47,15 +47,14 @@ export function TwinHero({ run, view, hour, setHour, search, scenarioLabel }: Tw
     >
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-fg">Campus energy flows</h2>
+          <h2 className="text-[15px] font-semibold text-fg">The campus right now</h2>
           <p className="mt-1 max-w-prose text-sm text-fg-muted">
-            {formatHourRange(hour)} of the {view} schedule{scenarioLabel ? ` for “${scenarioLabel}”` : ''}, as simulated by the optimizer. Not
-            live telemetry.
-            {search !== null && ' Select any part of the campus to open it in the Digital Twin.'}
+            Where the power comes from and goes at {formatHourRange(hour)}, {view === 'optimized' ? 'with' : 'without'} GridWise{scenarioLabel ? ` (“${scenarioLabel}”)` : ''}. Simulated, not live.
+            {search !== null && ' Click any part of the campus to explore it in the Digital Twin.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!data.gridAvailable && <StatusPill tone="critical">Grid outage this hour</StatusPill>}
+          {!data.gridAvailable && <StatusPill tone="critical">Blackout this hour</StatusPill>}
           {search !== null && (
             <Link
               to={`/twin${search}`}
@@ -75,14 +74,14 @@ export function TwinHero({ run, view, hour, setHour, search, scenarioLabel }: Tw
             animate={!reducedMotion}
             layout={wide ? 'wide' : 'narrow'}
             onSelect={search !== null ? (id) => navigate(`/twin${search}${search ? '&' : '?'}node=${id}`) : undefined}
-            label={`Campus energy flows, ${formatHourRange(hour)}, ${view} schedule`}
+            label={`Campus energy flows, ${formatHourRange(hour)}, ${view === 'optimized' ? 'with' : 'without'} GridWise`}
             className="block h-auto w-full select-none"
           />
           <div className="px-5 pb-4">
             <TwinLegend maxKw={maxKw} detail={false} />
           </div>
         </div>
-        <aside aria-label="This hour, both schedules" className="border-t border-line bg-surface-900/60 p-5 lg:border-l lg:border-t-0">
+        <aside aria-label="This hour, with and without GridWise" className="border-t border-line bg-surface-900/60 p-5 lg:border-l lg:border-t-0">
           <HourRail run={run} hour={hour} view={view} />
         </aside>
       </div>

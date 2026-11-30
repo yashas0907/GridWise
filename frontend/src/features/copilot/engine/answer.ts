@@ -31,4 +31,4 @@ export interface Answer {
   followUps: string[]
 }
 
-export const CONSIDERATION_NOTE = 'Simulated consideration from the optimized schedule. GridWise controls no equipment.'
+export const CONSIDERATION_NOTE = 'A suggestion from the simulated GridWise plan. GridWise doesn’t control real equipment.'

@@ -1,7 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import type { CampusScenario } from '../../api/types'
-import { cn, Panel } from '../../design'
+import { cn, MoreDetails } from '../../design'
 import { ControlField } from './ControlField'
 import { StartingPoints } from './StartingPoints'
 import {
@@ -29,8 +29,8 @@ interface ConfigPanelProps {
   onApply: (changes: Overrides) => void
 }
 
-/** Open on arrival: the inputs most experiments start with. The rest open on request. */
-const OPEN_GROUPS = new Set<ControlGroup>(['solar', 'battery', 'grid'])
+/** Open on arrival: the battery, the input most experiments start with. The rest open on request, so the page stays short. */
+const OPEN_GROUPS = new Set<ControlGroup>(['battery'])
 
 /** The real objective, as the backend computes it. No other objective controls exist. */
 function ObjectiveExplainer({ loadShedding }: { loadShedding: boolean }) {
@@ -44,12 +44,12 @@ function ObjectiveExplainer({ loadShedding }: { loadShedding: boolean }) {
         <br />+ battery wear cost
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-4">
-        <li>Weights steer the optimizer. They never change the electricity bill, which always uses the real tariff and demand charge.</li>
-        <li>The carbon price is not a tax: it is never added to the bill.</li>
+        <li>These sliders only change what GridWise cares about. The bill always uses the real prices.</li>
+        <li>The carbon price is pretend: it is never added to the bill.</li>
         <li>
           {loadShedding
-            ? 'With load shedding allowed, the solver works in priority order: first protect critical load, then flexible load and EV energy, then the end-of-day battery requirement, and only then cost.'
-            : 'With load shedding not allowed, every kWh must be served, so only cost is optimized; a scenario that cannot serve everything is infeasible.'}
+            ? 'With pausing allowed, GridWise plans in order: essential buildings first, then everything else and the cars, then refilling the battery for tomorrow, and only then cost.'
+            : 'With pausing not allowed, everything must be powered, so GridWise only looks for the lowest cost; if powering everything is impossible, there is no plan.'}
         </li>
       </ul>
     </div>
@@ -146,7 +146,7 @@ export function ConfigPanel({ draft, base, changes, errors, serverErrors, onChan
         })}
       </div>
 
-      <Panel title="Your inputs at a glance" description="Sums of the scenario you are about to send. Inputs, not results: only a run shows what the optimizer does.">
+      <MoreDetails title="Your campus at a glance" hint="Totals for the settings you are about to run.">
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
           {facts.map((fact) => (
             <div key={fact.label} className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5">
@@ -155,7 +155,7 @@ export function ConfigPanel({ draft, base, changes, errors, serverErrors, onChan
             </div>
           ))}
         </dl>
-      </Panel>
+      </MoreDetails>
     </div>
   )
 }

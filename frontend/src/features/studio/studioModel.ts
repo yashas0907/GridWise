@@ -39,14 +39,14 @@ export const STUDIO_BASES: Record<StudioBaseId, StudioBase> = {
     id: 'normal_day',
     label: 'A - Normal campus day',
     behaviour:
-      'Load shedding enabled: if supply runs short the optimizer may leave load unserved, critical load last, and reports exactly how much.',
+      'Pausing power is allowed: if there is not enough power, GridWise pauses less urgent use first, keeps essential buildings on as long as possible, and reports exactly how much was paused.',
     request: { preset: 'normal_day' },
   },
   default: {
     id: 'default',
     label: 'Default campus day',
     behaviour:
-      'Load shedding disabled: every kWh of demand must be served, so a scenario that cannot do that (for example a grid outage) is reported as infeasible.',
+      'Pausing power is not allowed: every kWh must be delivered, so a scenario where that is impossible (for example a blackout) is reported as impossible.',
     request: {},
   },
 }
@@ -113,14 +113,14 @@ export type BoolKey = KeysOf<boolean>
 export type ControlGroup = 'solar' | 'demand' | 'battery' | 'ev' | 'grid' | 'price' | 'objectives' | 'advanced'
 
 export const GROUPS: Array<{ id: ControlGroup; title: string; summary: string }> = [
-  { id: 'solar', title: 'Solar', summary: 'Size of the solar forecast, and hours of reduced output.' },
-  { id: 'demand', title: 'Demand', summary: 'Building demand and the share that is critical.' },
-  { id: 'battery', title: 'Battery', summary: 'Size, power, starting charge and wear cost.' },
-  { id: 'ev', title: 'EV charging', summary: 'Energy the fleet needs, charger power and plug-in window.' },
-  { id: 'grid', title: 'Grid and outages', summary: 'Import limit, outage hours and load shedding.' },
-  { id: 'price', title: 'Electricity price and carbon', summary: 'Tariff, demand charge and grid carbon intensity.' },
-  { id: 'objectives', title: 'Optimization objectives', summary: 'What the optimizer weighs; never what is billed.' },
-  { id: 'advanced', title: 'Advanced', summary: 'Baseline battery rules, efficiencies and charge limits.' },
+  { id: 'solar', title: 'Solar', summary: 'How many panels, and any cloudy hours.' },
+  { id: 'demand', title: 'Buildings', summary: 'How much power the buildings need, and how much of it is essential.' },
+  { id: 'battery', title: 'Battery', summary: 'Size, speed, how full it starts, and wear cost.' },
+  { id: 'ev', title: 'Electric cars', summary: 'How much charge the cars need, charger speed, and when they are plugged in.' },
+  { id: 'grid', title: 'Grid and blackouts', summary: 'How much the grid can supply, blackout hours, and whether power may be paused.' },
+  { id: 'price', title: 'Prices and carbon', summary: 'Electricity price, peak charge, and how much carbon the grid emits.' },
+  { id: 'objectives', title: 'What GridWise cares about', summary: 'How much weight GridWise gives each goal. Never changes the bill.' },
+  { id: 'advanced', title: 'Advanced', summary: 'The simple rules used without GridWise, battery losses and safe charge levels.' },
 ]
 
 /**
@@ -178,163 +178,163 @@ const n = (spec: Omit<NumberSpec, 'kind'>): NumberSpec => ({ kind: 'number', ...
 /** Every Studio control, in display order. Ranges are the CTO-approved interaction limits. */
 export const CONTROL_SPECS: ControlSpec[] = [
   n({
-    key: 'solarScale', group: 'solar', label: 'Solar size', unit: '×', min: 0.5, max: 2, step: 0.05,
-    description: 'Multiplies the hourly solar forecast, like a larger or smaller PV array.',
+    key: 'solarScale', group: 'solar', label: 'Amount of solar panels', unit: '×', min: 0.5, max: 2, step: 0.05,
+    description: 'More or fewer solar panels: 2× means twice as many.',
     api: { field: 'CampusScenario.solar_generation_kw', as: 'scale' },
   }),
   {
-    kind: 'hours', key: 'solarReductionHours', group: 'solar', label: 'Hours of reduced solar', selectedMeaning: 'solar reduced', tone: 'warning',
-    description: 'In the selected hours only part of the forecast is available, for example under cloud.',
+    kind: 'hours', key: 'solarReductionHours', group: 'solar', label: 'Cloudy hours', selectedMeaning: 'cloudy', tone: 'warning',
+    description: 'Hours when clouds block part of the sun.',
     api: { field: 'CampusScenario.solar_multiplier', as: 'value' },
   },
   n({
-    key: 'solarReductionFactor', group: 'solar', label: 'Solar available in those hours', unit: '%', min: 0, max: 1, step: 0.05, percent: true,
-    description: 'Share of the forecast that is available in the selected hours (backend field solar_multiplier).',
+    key: 'solarReductionFactor', group: 'solar', label: 'Sun left in those hours', unit: '%', min: 0, max: 1, step: 0.05, percent: true,
+    description: 'How much of the normal sunshine is left in the cloudy hours.',
     api: { field: 'CampusScenario.solar_multiplier', as: 'value' },
   }),
   n({
-    key: 'demandScale', group: 'demand', label: 'Building demand', unit: '×', min: 0.5, max: 2, step: 0.05,
-    description: 'Multiplies the hourly building demand. EV charging is set separately.',
+    key: 'demandScale', group: 'demand', label: 'Power the buildings need', unit: '×', min: 0.5, max: 2, step: 0.05,
+    description: 'More or less power for the buildings every hour. Cars are set separately.',
     api: { field: 'CampusScenario.building_demand_kw', as: 'scale' },
   }),
   n({
-    key: 'criticalShare', group: 'demand', label: 'Critical share of demand', unit: '%', min: 0, max: 1, step: 0.05, percent: true,
-    description: 'The same share applies to every hour. Critical load is shed last; flexible load can be shed, not moved to another hour.',
+    key: 'criticalShare', group: 'demand', label: 'Share that is essential', unit: '%', min: 0, max: 1, step: 0.05, percent: true,
+    description: 'Labs, servers and safety systems. Essential power is cut last; other use can be paused, but not moved to another hour.',
     api: { field: 'ResilienceSpec.critical_load_fraction', as: 'value' },
   }),
   n({
-    key: 'batteryCapacity', group: 'battery', label: 'Battery capacity', unit: 'kWh', min: 50, max: 3200, step: 50,
-    description: 'Energy the battery can hold.',
+    key: 'batteryCapacity', group: 'battery', label: 'Battery size', unit: 'kWh', min: 50, max: 3200, step: 50,
+    description: 'How much energy the battery can hold.',
     api: { field: 'BatterySpec.capacity_kwh', as: 'value' },
   }),
   n({
-    key: 'chargePower', group: 'battery', label: 'Maximum charging power', unit: 'kW', min: 0, max: 800, step: 10,
-    description: '0 kW stops the battery from charging.',
+    key: 'chargePower', group: 'battery', label: 'Fastest filling speed', unit: 'kW', min: 0, max: 800, step: 10,
+    description: 'How fast it can fill. 0 kW means it never fills.',
     api: { field: 'BatterySpec.max_charge_kw', as: 'value' },
   }),
   n({
-    key: 'dischargePower', group: 'battery', label: 'Maximum discharging power', unit: 'kW', min: 0, max: 800, step: 10,
-    description: '0 kW stops the battery from discharging.',
+    key: 'dischargePower', group: 'battery', label: 'Fastest giving speed', unit: 'kW', min: 0, max: 800, step: 10,
+    description: 'How fast it can give power. 0 kW means it never gives any.',
     api: { field: 'BatterySpec.max_discharge_kw', as: 'value' },
   }),
   n({
-    key: 'initialSoc', group: 'battery', label: 'Charge at 00:00', unit: '%', min: 0, max: 1, step: 0.05, percent: true,
-    description: 'Stored energy at the start of the day, as a share of capacity. Must lie within the charge limits (Advanced).',
+    key: 'initialSoc', group: 'battery', label: 'How full at midnight', unit: '%', min: 0, max: 1, step: 0.05, percent: true,
+    description: 'How full the battery starts the day. Must be inside the safe range (Advanced).',
     api: { field: 'BatterySpec.initial_soc_fraction', as: 'value' },
   }),
   {
-    kind: 'bool', key: 'endOfDayAtLeastInitial', group: 'battery', label: 'End the day at least as charged as it started', onText: 'Required', offText: 'Not required',
-    description: 'Stops a schedule looking cheaper just by emptying the battery. There is no other end-of-day target.',
+    kind: 'bool', key: 'endOfDayAtLeastInitial', group: 'battery', label: 'End the day at least as full as it started', onText: 'Required', offText: 'Not required',
+    description: 'Stops a plan looking cheaper just by draining the battery and leaving it empty for tomorrow.',
     api: { field: 'BatterySpec.end_of_day_soc_at_least_initial', as: 'value' },
   },
   n({
-    key: 'wearCost', group: 'battery', label: 'Battery wear cost', unit: '₹/kWh', min: 0, max: 20, step: 0.5,
-    description: 'Assumed cost of cycling one kWh. Counted in operating cost and the objective, never in the bill.',
+    key: 'wearCost', group: 'battery', label: 'Battery wear and tear', unit: '₹/kWh', min: 0, max: 20, step: 0.5,
+    description: 'An assumed cost for each kWh through the battery. Counted in running cost, never in the bill.',
     api: { field: 'BatterySpec.wear_cost_inr_per_kwh', as: 'value' },
   }),
   n({
-    key: 'evEnergy', group: 'ev', label: 'Energy the fleet needs', unit: 'kWh', min: 0, max: 1200, step: 10,
-    description: 'Must be deliverable within the window at the charger power.',
+    key: 'evEnergy', group: 'ev', label: 'Charge the cars need', unit: 'kWh', min: 0, max: 1200, step: 10,
+    description: 'Must be possible in the time the cars are plugged in, at the charger speed.',
     api: { field: 'EVChargingSpec.required_energy_kwh', as: 'value' },
   }),
   n({
     key: 'evPower', group: 'ev', label: 'Charger power', unit: 'kW', min: 10, max: 300, step: 5,
-    description: 'Combined power of all chargers.',
+    description: 'All the chargers together.',
     api: { field: 'EVChargingSpec.max_charge_kw', as: 'value' },
   }),
   n({
     key: 'evFrom', group: 'ev', label: 'Plugged in from', unit: 'h', min: 0, max: 23, step: 1,
-    description: 'First hour the vehicles can charge.',
+    description: 'When the cars arrive and can start charging.',
     api: { field: 'EVChargingSpec.available_from_hour', as: 'value' },
   }),
   n({
     key: 'evDeadline', group: 'ev', label: 'Charged by', unit: 'h', min: 1, max: 24, step: 1,
-    description: 'Charging must finish before this hour starts.',
+    description: 'When the cars must be fully charged.',
     api: { field: 'EVChargingSpec.deadline_hour', as: 'value' },
   }),
   n({
-    key: 'gridLimit', group: 'grid', label: 'Grid import limit', unit: 'kW', min: 100, max: 1500, step: 10,
-    description: 'The optimizer never imports more. The rule-based baseline does not obey this limit; if it exceeds it, the backend reports that.',
+    key: 'gridLimit', group: 'grid', label: 'Most the grid can supply', unit: 'kW', min: 100, max: 1500, step: 10,
+    description: 'GridWise never takes more than this. The simple rules may break it; if they do, the results say so.',
     api: { field: 'GridSpec.max_import_kw', as: 'value' },
   }),
   {
-    kind: 'hours', key: 'outageHours', group: 'grid', label: 'Grid outage hours', selectedMeaning: 'grid outage', tone: 'danger',
-    description: 'No import at all in the selected hours. The optimizer knows them in advance; the baseline only reacts.',
+    kind: 'hours', key: 'outageHours', group: 'grid', label: 'Blackout hours', selectedMeaning: 'blackout', tone: 'danger',
+    description: 'No grid power at all in these hours. GridWise knows they are coming; the simple rules only react.',
     api: { field: 'GridSpec.availability', as: 'value' },
   },
   {
-    kind: 'bool', key: 'loadShedding', group: 'grid', label: 'Allow load shedding', onText: 'Allowed', offText: 'Not allowed',
-    description: 'Allowed: unserved load is minimized, critical load first, and reported. Not allowed: every kWh must be served or the run is infeasible.',
+    kind: 'bool', key: 'loadShedding', group: 'grid', label: 'Allow pausing power when short', onText: 'Allowed', offText: 'Not allowed',
+    description: 'Allowed: when power runs short, GridWise pauses as little as possible, essentials last, and tells you how much. Not allowed: everything must be powered, or the plan is impossible.',
     api: { field: 'ResilienceSpec.allow_load_shedding', as: 'value' },
   },
   n({
-    key: 'tariffScale', group: 'price', label: 'Electricity tariff', unit: '×', min: 0.5, max: 2, step: 0.05,
-    description: 'Multiplies every hourly price; the time-of-use shape stays the same.',
+    key: 'tariffScale', group: 'price', label: 'Electricity price', unit: '×', min: 0.5, max: 2, step: 0.05,
+    description: 'Makes every hour cheaper or dearer; cheap and expensive hours stay the same.',
     api: { field: 'CampusScenario.tariff_inr_per_kwh', as: 'scale' },
   }),
   n({
-    key: 'demandCharge', group: 'price', label: 'Demand charge', unit: '₹/kW', min: 0, max: 100, step: 1,
-    description: 'Billed per kW of the day’s highest grid import. A simulation assumption, not a real tariff.',
+    key: 'demandCharge', group: 'price', label: 'Peak charge', unit: '₹/kW', min: 0, max: 100, step: 1,
+    description: 'Charged for each kW of the day’s highest grid use. An assumption, not a real price.',
     api: { field: 'BillingSpec.demand_charge_inr_per_kw', as: 'value' },
   }),
   n({
-    key: 'carbonScale', group: 'price', label: 'Grid carbon intensity', unit: '×', min: 0.5, max: 2, step: 0.05,
-    description: 'Multiplies the hourly carbon intensity of grid electricity.',
+    key: 'carbonScale', group: 'price', label: 'Grid carbon', unit: '×', min: 0.5, max: 2, step: 0.05,
+    description: 'Makes grid electricity dirtier or cleaner in every hour.',
     api: { field: 'CampusScenario.grid_carbon_kg_per_kwh', as: 'scale' },
   }),
   n({
-    key: 'energyWeight', group: 'objectives', label: 'Energy cost weight', min: 0, max: 10, step: 0.1,
-    description: 'How much the optimizer cares about the energy charge. It does not change the price.',
+    key: 'energyWeight', group: 'objectives', label: 'Care about the energy bill', min: 0, max: 10, step: 0.1,
+    description: 'How much GridWise cares about the energy part of the bill. It does not change the price.',
     api: { field: 'OptimizationWeights.energy_cost_weight', as: 'value' },
   }),
   n({
-    key: 'demandWeight', group: 'objectives', label: 'Demand charge weight', min: 0, max: 10, step: 0.1,
-    description: 'How much the optimizer cares about the demand charge (the day’s peak).',
+    key: 'demandWeight', group: 'objectives', label: 'Care about the peak charge', min: 0, max: 10, step: 0.1,
+    description: 'How much GridWise cares about the peak charge (the day’s highest grid use).',
     api: { field: 'OptimizationWeights.demand_charge_weight', as: 'value' },
   }),
   n({
     key: 'carbonPrice', group: 'objectives', label: 'Carbon price', unit: '₹/kg', min: 0, max: 100, step: 1,
-    description: 'An internal price on emissions that steers the optimizer. It is not a tax and is never added to the bill.',
+    description: 'A pretend price on carbon that nudges GridWise toward cleaner hours. It is never added to the bill.',
     api: { field: 'OptimizationWeights.carbon_price_inr_per_kg', as: 'value' },
   }),
   n({
-    key: 'chargeWindowStart', group: 'advanced', label: 'Baseline charges from', unit: 'h', min: 0, max: 23, step: 1,
-    description: 'The rule-based baseline charges from the grid in this window (off-peak).',
+    key: 'chargeWindowStart', group: 'advanced', label: 'Simple rules: fill battery from', unit: 'h', min: 0, max: 23, step: 1,
+    description: 'Without GridWise, the battery fills from the grid in these hours (cheap night power).',
     api: { field: 'HourWindow.start_hour', as: 'value' },
   }),
   n({
-    key: 'chargeWindowEnd', group: 'advanced', label: 'Baseline charges until', unit: 'h', min: 1, max: 24, step: 1,
-    description: 'End of the baseline charging window (exclusive).',
+    key: 'chargeWindowEnd', group: 'advanced', label: 'Simple rules: fill battery until', unit: 'h', min: 1, max: 24, step: 1,
+    description: 'When that filling stops.',
     api: { field: 'HourWindow.end_hour', as: 'value' },
   }),
   n({
-    key: 'dischargeWindowStart', group: 'advanced', label: 'Baseline discharges from', unit: 'h', min: 0, max: 23, step: 1,
-    description: 'The baseline discharges to cover load in this window (evening peak).',
+    key: 'dischargeWindowStart', group: 'advanced', label: 'Simple rules: use battery from', unit: 'h', min: 0, max: 23, step: 1,
+    description: 'Without GridWise, the battery gives power in these hours (the evening rush).',
     api: { field: 'HourWindow.start_hour', as: 'value' },
   }),
   n({
-    key: 'dischargeWindowEnd', group: 'advanced', label: 'Baseline discharges until', unit: 'h', min: 1, max: 24, step: 1,
-    description: 'End of the baseline discharging window (exclusive).',
+    key: 'dischargeWindowEnd', group: 'advanced', label: 'Simple rules: use battery until', unit: 'h', min: 1, max: 24, step: 1,
+    description: 'When that stops.',
     api: { field: 'HourWindow.end_hour', as: 'value' },
   }),
   n({
-    key: 'chargeEfficiency', group: 'advanced', label: 'Charging efficiency', unit: '%', min: 0.5, max: 1, step: 0.01, percent: true,
-    description: 'Share of charged energy that is stored.',
+    key: 'chargeEfficiency', group: 'advanced', label: 'Energy kept when filling', unit: '%', min: 0.5, max: 1, step: 0.01, percent: true,
+    description: 'How much of the energy put in actually stays in the battery.',
     api: { field: 'BatterySpec.charge_efficiency', as: 'value' },
   }),
   n({
-    key: 'dischargeEfficiency', group: 'advanced', label: 'Discharging efficiency', unit: '%', min: 0.5, max: 1, step: 0.01, percent: true,
-    description: 'Share of stored energy that reaches the campus.',
+    key: 'dischargeEfficiency', group: 'advanced', label: 'Energy kept when giving', unit: '%', min: 0.5, max: 1, step: 0.01, percent: true,
+    description: 'How much of the stored energy reaches the campus.',
     api: { field: 'BatterySpec.discharge_efficiency', as: 'value' },
   }),
   n({
-    key: 'minSoc', group: 'advanced', label: 'Minimum charge', unit: '%', min: 0, max: 0.5, step: 0.05, percent: true,
-    description: 'The battery is never emptied below this share of capacity.',
+    key: 'minSoc', group: 'advanced', label: 'Never below', unit: '%', min: 0, max: 0.5, step: 0.05, percent: true,
+    description: 'The battery is never emptied below this, to protect it.',
     api: { field: 'BatterySpec.min_soc_fraction', as: 'value' },
   }),
   n({
-    key: 'maxSoc', group: 'advanced', label: 'Maximum charge', unit: '%', min: 0.5, max: 1, step: 0.05, percent: true,
-    description: 'The battery is never filled above this share of capacity.',
+    key: 'maxSoc', group: 'advanced', label: 'Never above', unit: '%', min: 0.5, max: 1, step: 0.05, percent: true,
+    description: 'The battery is never filled above this, to protect it.',
     api: { field: 'BatterySpec.max_soc_fraction', as: 'value' },
   }),
 ]
@@ -697,15 +697,15 @@ export function inputSummary(scenario: CampusScenario): InputFact[] {
   const outages = scenario.grid.availability.filter((up) => !up).length
   const tariffs = scenario.tariff_inr_per_kwh
   return [
-    { label: 'Building demand over the day', value: formatEnergy(sum(scenario.building_demand_kw), 0) },
-    { label: 'Peak building demand', value: formatPower(Math.max(...scenario.building_demand_kw), 0) },
-    { label: 'Critical demand over the day', value: formatEnergy(sum(scenario.building_demand_kw) * scenario.resilience.critical_load_fraction, 0) },
-    { label: 'Solar available over the day', value: formatEnergy(sum(solar), 0) },
+    { label: 'Buildings need over the day', value: formatEnergy(sum(scenario.building_demand_kw), 0) },
+    { label: 'Buildings’ busiest hour', value: formatPower(Math.max(...scenario.building_demand_kw), 0) },
+    { label: 'Essential use over the day', value: formatEnergy(sum(scenario.building_demand_kw) * scenario.resilience.critical_load_fraction, 0) },
+    { label: 'Solar over the day', value: formatEnergy(sum(solar), 0) },
     { label: 'Usable battery energy', value: formatEnergy(b.capacity_kwh * (b.max_soc_fraction - b.min_soc_fraction), 0) },
-    { label: 'EV energy required', value: `${formatEnergy(scenario.ev.required_energy_kwh, 0)}, ${formatHour(scenario.ev.available_from_hour)}–${formatHour(scenario.ev.deadline_hour)}` },
-    { label: 'Grid import limit', value: formatPower(scenario.grid.max_import_kw, 0) },
-    { label: 'Grid outage', value: outages === 0 ? 'None' : `${outages} h` },
-    { label: 'Tariff range', value: `${formatInr(Math.min(...tariffs), 2)}–${formatInr(Math.max(...tariffs), 2)}/kWh` },
+    { label: 'Charge the cars need', value: `${formatEnergy(scenario.ev.required_energy_kwh, 0)}, ${formatHour(scenario.ev.available_from_hour)}–${formatHour(scenario.ev.deadline_hour)}` },
+    { label: 'Most the grid can supply', value: formatPower(scenario.grid.max_import_kw, 0) },
+    { label: 'Blackout', value: outages === 0 ? 'None' : `${outages} h` },
+    { label: 'Price range', value: `${formatInr(Math.min(...tariffs), 2)}–${formatInr(Math.max(...tariffs), 2)}/kWh` },
   ]
 }
 
@@ -730,14 +730,14 @@ export function detailRows(run: OptimizationRunResponse): DetailRow[] {
   const kwh = (v: number) => formatEnergy(v, 0)
   const inr = (v: number) => formatInr(v)
   const rows: DetailRow[] = [
-    { label: 'Grid import', baseline: kwh(b.total_grid_import_kwh), optimized: kwh(o.total_grid_import_kwh), comparison: i.grid_import_kwh, formatAbsolute: kwh },
+    { label: 'From the grid', baseline: kwh(b.total_grid_import_kwh), optimized: kwh(o.total_grid_import_kwh), comparison: i.grid_import_kwh, formatAbsolute: kwh },
     { label: 'Solar used', baseline: kwh(b.solar_utilized_kwh), optimized: kwh(o.solar_utilized_kwh), comparison: i.solar_utilized_kwh, formatAbsolute: kwh },
-    { label: 'Solar curtailed', baseline: kwh(b.solar_curtailed_kwh), optimized: kwh(o.solar_curtailed_kwh), comparison: null },
-    { label: 'Energy charge', baseline: inr(b.energy_cost_inr), optimized: inr(o.energy_cost_inr), comparison: i.energy_cost_inr, formatAbsolute: inr },
-    { label: 'Demand charge', baseline: inr(b.demand_charge_inr), optimized: inr(o.demand_charge_inr), comparison: i.demand_charge_inr, formatAbsolute: inr },
+    { label: 'Solar wasted', baseline: kwh(b.solar_curtailed_kwh), optimized: kwh(o.solar_curtailed_kwh), comparison: null },
+    { label: 'Energy part of the bill', baseline: inr(b.energy_cost_inr), optimized: inr(o.energy_cost_inr), comparison: i.energy_cost_inr, formatAbsolute: inr },
+    { label: 'Peak charge', baseline: inr(b.demand_charge_inr), optimized: inr(o.demand_charge_inr), comparison: i.demand_charge_inr, formatAbsolute: inr },
     { label: 'Battery wear', baseline: inr(b.battery_wear_cost_inr), optimized: inr(o.battery_wear_cost_inr), comparison: i.battery_wear_cost_inr, formatAbsolute: inr },
-    { label: 'Total operating cost', baseline: inr(b.total_operating_cost_inr), optimized: inr(o.total_operating_cost_inr), comparison: i.total_operating_cost_inr, formatAbsolute: inr, note: 'Bill plus battery wear' },
-    { label: 'EV energy delivered', baseline: kwh(b.ev_energy_delivered_kwh), optimized: kwh(o.ev_energy_delivered_kwh), comparison: i.ev_unserved_energy_kwh.absolute_change === 0 ? null : { ...i.ev_unserved_energy_kwh, absolute_change: o.ev_energy_delivered_kwh - b.ev_energy_delivered_kwh, baseline: b.ev_energy_delivered_kwh }, formatAbsolute: kwh, note: `Required ${formatEnergy(run.scenario.ev.required_energy_kwh, 0)}` },
+    { label: 'Total running cost', baseline: inr(b.total_operating_cost_inr), optimized: inr(o.total_operating_cost_inr), comparison: i.total_operating_cost_inr, formatAbsolute: inr, note: 'Bill plus battery wear' },
+    { label: 'Charge given to cars', baseline: kwh(b.ev_energy_delivered_kwh), optimized: kwh(o.ev_energy_delivered_kwh), comparison: i.ev_unserved_energy_kwh.absolute_change === 0 ? null : { ...i.ev_unserved_energy_kwh, absolute_change: o.ev_energy_delivered_kwh - b.ev_energy_delivered_kwh, baseline: b.ev_energy_delivered_kwh }, formatAbsolute: kwh, note: `Needed ${formatEnergy(run.scenario.ev.required_energy_kwh, 0)}` },
   ]
   return rows
 }
@@ -764,18 +764,18 @@ export function impactRows(custom: OptimizationRunResponse, base: OptimizationRu
   const b = base.optimized_metrics
   const share = (v: number | null) => (v === null ? null : v * 100)
   const rows: Array<[string, number | null, number | null, 'lower' | 'higher' | 'neutral', (v: number) => string]> = [
-    ['Total billed cost', b.total_billed_cost_inr, c.total_billed_cost_inr, 'lower', (v) => formatInr(v)],
-    ['Peak grid demand', b.peak_grid_demand_kw, c.peak_grid_demand_kw, 'lower', (v) => formatPower(v)],
+    ['Electricity bill', b.total_billed_cost_inr, c.total_billed_cost_inr, 'lower', (v) => formatInr(v)],
+    ['Peak grid use', b.peak_grid_demand_kw, c.peak_grid_demand_kw, 'lower', (v) => formatPower(v)],
     ['Carbon emissions', b.carbon_emissions_kg, c.carbon_emissions_kg, 'lower', (v) => `${formatNumber(v, 0)} kg`],
-    ['Solar share of supply', share(b.solar_share_of_consumption), share(c.solar_share_of_consumption), 'higher', (v) => formatPercent(v)],
-    ['Grid import', b.total_grid_import_kwh, c.total_grid_import_kwh, 'lower', (v) => formatEnergy(v, 0)],
-    ['Total operating cost', b.total_operating_cost_inr, c.total_operating_cost_inr, 'lower', (v) => formatInr(v)],
-    ['Battery cycles', b.battery_equivalent_full_cycles, c.battery_equivalent_full_cycles, 'neutral', (v) => formatNumber(v, 2)],
-    ['Critical energy unserved', base.resilience.optimized.unserved_critical_energy_kwh, custom.resilience.optimized.unserved_critical_energy_kwh, 'lower', (v) => formatEnergy(v)],
-    ['EV energy delivered', b.ev_energy_delivered_kwh, c.ev_energy_delivered_kwh, 'higher', (v) => formatEnergy(v, 0)],
+    ['Powered by solar', share(b.solar_share_of_consumption), share(c.solar_share_of_consumption), 'higher', (v) => formatPercent(v)],
+    ['From the grid', b.total_grid_import_kwh, c.total_grid_import_kwh, 'lower', (v) => formatEnergy(v, 0)],
+    ['Total running cost', b.total_operating_cost_inr, c.total_operating_cost_inr, 'lower', (v) => formatInr(v)],
+    ['Battery use', b.battery_equivalent_full_cycles, c.battery_equivalent_full_cycles, 'neutral', (v) => formatNumber(v, 2)],
+    ['Essential power lost', base.resilience.optimized.unserved_critical_energy_kwh, custom.resilience.optimized.unserved_critical_energy_kwh, 'lower', (v) => formatEnergy(v)],
+    ['Charge given to cars', b.ev_energy_delivered_kwh, c.ev_energy_delivered_kwh, 'higher', (v) => formatEnergy(v, 0)],
   ]
   return rows.map(([label, baseValue, customValue, direction, format]) => {
-    const share = label === 'Solar share of supply'
+    const share = label === 'Powered by solar'
     return {
       label,
       base: baseValue === null ? '—' : format(baseValue),
@@ -784,7 +784,7 @@ export function impactRows(custom: OptimizationRunResponse, base: OptimizationRu
       format,
       // A change between two percentages is in percentage points, not percent.
       display: share ? 'absolute' : 'percent',
-      formatChange: share ? (v: number) => `${formatNumber(v, 1)} pp` : format,
+      formatChange: share ? (v: number) => `${formatNumber(v, 1)} pts` : format,
     }
   })
 }
@@ -815,10 +815,10 @@ export function explainSchedule(run: OptimizationRunResponse): string[] {
 
   const peak = i.peak_grid_demand_kw
   if (isNegligibleChange(peak)) {
-    out.push(`Peak grid demand is the same in both schedules: ${formatPower(run.optimized_metrics.peak_grid_demand_kw)}.`)
+    out.push(`Peak grid use is the same with and without GridWise: ${formatPower(run.optimized_metrics.peak_grid_demand_kw)}.`)
   } else {
     out.push(
-      `Peak grid demand ${peak.absolute_change < 0 ? 'fell' : 'rose'} from ${formatPower(peak.baseline)} in the baseline to ${formatPower(peak.optimized)} in the optimized schedule.`,
+      `Peak grid use ${peak.absolute_change < 0 ? 'fell' : 'rose'} from ${formatPower(peak.baseline)} without GridWise to ${formatPower(peak.optimized)} with it.`,
     )
   }
 
@@ -829,42 +829,42 @@ export function explainSchedule(run: OptimizationRunResponse): string[] {
     const use = weightedAverage(o.battery_discharge_kw, tariff)
     const cheaper = buy !== null && use !== null && buy < use - 0.005
     out.push(
-      `The battery charged ${formatEnergy(charged, 0)} in ${formatHourSpans(activeHours(o.battery_charge_kw))}` +
-        (buy !== null ? ` at an average tariff of ${formatInr(buy, 2)}/kWh` : '') +
-        ` and discharged ${formatEnergy(discharged, 0)} in ${formatHourSpans(activeHours(o.battery_discharge_kw))}` +
-        (use !== null ? ` at an average of ${formatInr(use, 2)}/kWh` : '') +
-        (cheaper ? ', so it stored energy in cheaper hours than those it served.' : '.'),
+      `The battery filled up with ${formatEnergy(charged, 0)} during ${formatHourSpans(activeHours(o.battery_charge_kw))}` +
+        (buy !== null ? `, when power cost ${formatInr(buy, 2)}/kWh on average,` : '') +
+        ` and gave back ${formatEnergy(discharged, 0)} during ${formatHourSpans(activeHours(o.battery_discharge_kw))}` +
+        (use !== null ? `, when it cost ${formatInr(use, 2)}/kWh` : '') +
+        (cheaper ? ': it bought cheap and used it when power was dear.' : '.'),
     )
   } else if (charged <= FLOW && discharged <= FLOW) {
-    out.push('The optimized schedule does not use the battery.')
+    out.push('The GridWise plan does not use the battery.')
   }
 
   const evO = weightedAverage(o.ev_charge_kw, tariff)
   const evB = weightedAverage(b.ev_charge_kw, tariff)
   if (evO !== null && evB !== null && Math.abs(evO - evB) > 0.005) {
     out.push(
-      `EV charging cost an average tariff of ${formatInr(evO, 2)}/kWh in the optimized schedule (${formatHourSpans(activeHours(o.ev_charge_kw))}), against ${formatInr(evB, 2)}/kWh for the baseline's plug-in-and-charge schedule (${formatHourSpans(activeHours(b.ev_charge_kw))}).`,
+      `With GridWise the cars charge ${formatHourSpans(activeHours(o.ev_charge_kw))} at ${formatInr(evO, 2)}/kWh on average; without it they charge as soon as they plug in (${formatHourSpans(activeHours(b.ev_charge_kw))}) at ${formatInr(evB, 2)}/kWh.`,
     )
   }
 
   const curtailed = run.optimized_metrics.solar_curtailed_kwh
-  if (curtailed > FLOW) out.push(`${formatEnergy(curtailed)} of available solar was curtailed (not used) in the optimized schedule.`)
+  if (curtailed > FLOW) out.push(`${formatEnergy(curtailed)} of solar went unused in the GridWise plan.`)
 
   const carbonPrice = run.weights.carbon_price_inr_per_kg
   if (carbonPrice > 0) {
     out.push(
-      `The objective prices carbon at ${formatInr(carbonPrice, 0)}/kg (not billed). Emissions are ${formatNumber(run.baseline_metrics.carbon_emissions_kg, 0)} kg in the baseline and ${formatNumber(run.optimized_metrics.carbon_emissions_kg, 0)} kg optimized.`,
+      `GridWise counts carbon at ${formatInr(carbonPrice, 0)}/kg (never billed). Emissions are ${formatNumber(run.baseline_metrics.carbon_emissions_kg, 0)} kg without GridWise and ${formatNumber(run.optimized_metrics.carbon_emissions_kg, 0)} kg with it.`,
     )
   }
 
   const r = run.resilience.optimized
-  if (r.unserved_critical_energy_kwh > FLOW) out.push(`${formatEnergy(r.unserved_critical_energy_kwh)} of critical demand is not served: the smallest shortfall the solver found possible.`)
-  if (r.unserved_flexible_energy_kwh > FLOW) out.push(`${formatEnergy(r.unserved_flexible_energy_kwh)} of flexible demand is shed (load is shed, never moved to other hours).`)
-  if (r.ev_unserved_energy_kwh > FLOW) out.push(`${formatEnergy(r.ev_unserved_energy_kwh)} of the EV requirement is not delivered.`)
+  if (r.unserved_critical_energy_kwh > FLOW) out.push(`Essential buildings lose ${formatEnergy(r.unserved_critical_energy_kwh)}: the smallest loss GridWise could find.`)
+  if (r.unserved_flexible_energy_kwh > FLOW) out.push(`${formatEnergy(r.unserved_flexible_energy_kwh)} of less urgent use is paused (paused, not moved to other hours).`)
+  if (r.ev_unserved_energy_kwh > FLOW) out.push(`The cars miss ${formatEnergy(r.ev_unserved_energy_kwh)} of the charge they need.`)
 
   if (!run.baseline_feasible) {
     out.push(
-      `The baseline breaks ${run.baseline_violations.length} constraint${run.baseline_violations.length === 1 ? '' : 's'}, so every comparison above is against an infeasible reference, not a saving.`,
+      `Without GridWise, the campus breaks ${run.baseline_violations.length} limit${run.baseline_violations.length === 1 ? '' : 's'}, so the comparisons above are not real savings.`,
     )
   }
   return out

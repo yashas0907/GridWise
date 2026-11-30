@@ -10,7 +10,7 @@ import { evidenceBuilder, seg } from './evidence'
 import { parseQuestion, type IntentId, type ParsedQuestion } from './intents'
 import { about, glossary, howTo, limits, solar } from './knowledge'
 
-export const ENGINE_LABEL = 'Rule-based explanation engine · Not an AI model'
+export const ENGINE_LABEL = 'Answers by fixed rules · Not an AI chatbot'
 
 export interface EngineInput {
   /** The response the context describes. */

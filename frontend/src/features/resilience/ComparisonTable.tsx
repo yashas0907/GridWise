@@ -22,13 +22,13 @@ export function ComparisonTable({ run }: { run: OptimizationRunResponse }) {
   const notes = tradeOffNotes(run)
   return (
     <div className="space-y-5">
-      <div tabIndex={0} role="region" aria-label="Baseline against optimized, scrollable" className="-mx-1 overflow-x-auto px-1">
-        <table aria-label="Baseline against optimized" className="w-full min-w-[460px] text-sm">
+      <div tabIndex={0} role="region" aria-label="Without and with GridWise, scrollable" className="-mx-1 overflow-x-auto px-1">
+        <table aria-label="Without and with GridWise" className="w-full min-w-[460px] text-sm">
           <thead>
             <tr className="text-xs text-fg-subtle">
-              <th scope="col" className="pb-2 text-left font-normal">Metric</th>
-              <th scope="col" className="pb-2 text-right font-normal">Baseline</th>
-              <th scope="col" className="pb-2 text-right font-normal">Optimized</th>
+              <th scope="col" className="pb-2 text-left font-normal">What</th>
+              <th scope="col" className="pb-2 text-right font-normal">Without</th>
+              <th scope="col" className="pb-2 text-right font-normal">With GridWise</th>
               <th scope="col" className="pb-2 text-right font-normal">Change</th>
             </tr>
           </thead>

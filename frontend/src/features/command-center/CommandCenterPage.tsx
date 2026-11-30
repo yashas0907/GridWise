@@ -1,11 +1,11 @@
 import { presetRunRequest, usePresets, useRun } from '../../api/queries'
 import { NAV_ITEMS } from '../../app/navigation'
 import { PageHeader } from '../../app/PageHeader'
-import { EmptyState, ErrorPanel, Skeleton } from '../../design'
+import { EmptyState, ErrorPanel, MoreDetails, Skeleton } from '../../design'
 import type { OptimizationRunResponse } from '../../api/types'
 import { useScenarioParams } from '../shared/useScenarioParams'
 import { DispatchBoard } from '../dispatch/DispatchBoard'
-import { OperationsStatusBar } from './OperationsStatusBar'
+import { OperationsStatusBar, ScenarioControls } from './OperationsStatusBar'
 import { OptimizationSummary } from './OptimizationSummary'
 import { PerformanceKpis } from './PerformanceKpis'
 import { ResilienceSnapshot } from './ResilienceSnapshot'
@@ -41,7 +41,7 @@ function SituationText({ run }: { run: OptimizationRunResponse }) {
       <p className="text-[19px] leading-snug text-fg">
         {s.scenario} {s.plan}
       </p>
-      {s.billReason && <p className="mt-1.5 text-[16px] text-fg-muted">{s.billReason}</p>}
+      {/* The bill reason already sits under the bill; the header keeps one trade-off at most. */}
       {s.caveat && <p className="mt-1.5 text-[16px] text-fg-muted">{s.caveat}</p>}
     </>
   )
@@ -69,18 +69,9 @@ export function CommandCenterPage() {
         ) : presets.isError ? (
           <ErrorPanel error={presets.error} onRetry={() => void presets.refetch()} />
         ) : presets.data.length === 0 || !presetId ? (
-          <EmptyState title="No scenarios available" description="The backend returned no presets, so there is nothing to optimize." />
+          <EmptyState title="No scenarios available" description="The server sent no scenarios, so there is nothing to plan." />
         ) : (
-          <OperationsStatusBar
-            presets={presets.data}
-            presetId={presetId}
-            onPreset={selectPreset}
-            view={view}
-            onView={setView}
-            run={run.data}
-            receivedAt={run.data ? run.dataUpdatedAt : 0}
-            pending={run.isPending}
-          />
+          <ScenarioControls presets={presets.data} presetId={presetId} onPreset={selectPreset} view={view} onView={setView} />
         )}
 
         {presetId &&
@@ -90,23 +81,27 @@ export function CommandCenterPage() {
             <ErrorPanel error={run.error} onRetry={() => void run.refetch()} />
           ) : (
             <>
-              <PerformanceKpis run={run.data} />
+              {/* The essentials: three numbers and the campus. Everything else is one click away. */}
+              <PerformanceKpis run={run.data} only={['bill', 'peak', 'carbon']} />
 
               <TwinHero key={presetId} run={run.data} view={view} hour={hour} setHour={setHour} search={search} />
 
-              <DispatchBoard
-                run={run.data}
-                view={view}
-                hour={hour}
-                onHour={setHour}
-                title="The day, hour by hour"
-                description={`What supplied the campus (above the axis) and what used it (below) in the ${view} schedule. A campus-wide total: it does not show which source supplied which building. The dashed line is the other schedule’s grid import.`}
-              />
-
-              <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-                <ResilienceSnapshot run={run.data} preset={preset} search={search} />
-                <OptimizationSummary run={run.data} />
-              </div>
+              <MoreDetails title="More details" hint="Every number, the hour-by-hour chart, blackout protection and how the plan was made.">
+                <PerformanceKpis run={run.data} only={['solarShare', 'cycles']} label="More numbers" />
+                <DispatchBoard
+                  run={run.data}
+                  view={view}
+                  hour={hour}
+                  onHour={setHour}
+                  title="The day, hour by hour"
+                  description={`Above the line: where the power came from. Below: what used it. Shown ${view === 'optimized' ? 'with' : 'without'} GridWise; the dashed line is grid use ${view === 'optimized' ? 'without' : 'with'} it.`}
+                />
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+                  <ResilienceSnapshot run={run.data} preset={preset} search={search} />
+                  <OptimizationSummary run={run.data} />
+                </div>
+                <OperationsStatusBar run={run.data} receivedAt={run.dataUpdatedAt} pending={run.isPending} />
+              </MoreDetails>
             </>
           ))}
       </div>

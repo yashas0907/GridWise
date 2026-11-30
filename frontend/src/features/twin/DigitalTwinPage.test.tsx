@@ -64,7 +64,7 @@ describe('the twin draws the backend schedule', () => {
   it('opens on the shared default scenario when nothing was chosen yet', async () => {
     const fetchMock = backend()
     renderAt('/twin')
-    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 12:00–13:00, optimized schedule')
+    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 12:00–13:00, with GridWise')
     const bodies = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run')).map(([, init]) => init?.body)
     expect(bodies).toEqual(['{"preset":"normal_day"}'])
     expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('normal_day')
@@ -73,7 +73,7 @@ describe('the twin draws the backend schedule', () => {
   it('opens an outage scenario at its first outage hour, from a real run request', async () => {
     const fetchMock = backend()
     renderAt('/twin?preset=evening_grid_failure')
-    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 18:00–19:00, optimized schedule')
+    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 18:00–19:00, with GridWise')
     const bodies = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/optimization/run')).map(([, init]) => init?.body)
     expect(bodies).toEqual(['{"preset":"evening_grid_failure"}'])
     expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('evening_grid_failure')
@@ -85,12 +85,12 @@ describe('the twin draws the backend schedule', () => {
     await map()
     expect(flowEl('grid').dataset).toMatchObject({ state: 'disconnected', direction: 'none' })
     expect(document.querySelector('[data-node="grid"]')?.getAttribute('data-dimmed')).toBe('true')
-    expect(node(/^Grid: outage, disconnected/)).toBeTruthy()
+    expect(node(/^Grid: blackout, disconnected/)).toBeTruthy()
     expect(flowEl('battery').dataset).toMatchObject({ state: 'active', direction: 'toBus' })
-    expect(node(/^Flexible buildings: 20\.0 kW served of 130\.0 kW, 110\.0 kW unserved/)).toBeTruthy()
-    expect(screen.getAllByText('Grid outage this hour').length).toBeGreaterThan(0)
-    expect(within(screen.getByLabelText('Selected hour, optimized schedule')).getByText('Disconnected, 0 kW')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '18:00–19:00: grid outage, 110.0 kW flexible unserved, battery discharging' })).toBeTruthy()
+    expect(node(/^Flexible buildings: 20\.0 kW powered of 130\.0 kW needed, 110\.0 kW without power/)).toBeTruthy()
+    expect(screen.getAllByText('Blackout this hour').length).toBeGreaterThan(0)
+    expect(within(screen.getByLabelText('Selected hour, with GridWise')).getByText('Disconnected, 0 kW')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '18:00–19:00: blackout, 110.0 kW flexible use paused, battery giving power' })).toBeTruthy()
   })
 
   it('selecting an hour changes every flow, and the battery direction flips when it charges', async () => {
@@ -101,7 +101,7 @@ describe('the twin draws the backend schedule', () => {
     expect(hourOf(router)).toBe('21')
     expect(flowEl('battery').dataset).toMatchObject({ state: 'active', direction: 'fromBus' })
     expect(flowEl('grid').dataset).toMatchObject({ state: 'active', direction: 'toBus' })
-    fireEvent.click(screen.getByRole('button', { name: /^03:00–04:00: grid available/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^03:00–04:00: grid on/ }))
     expect(hourOf(router)).toBe('3')
   })
 
@@ -117,11 +117,11 @@ describe('the twin draws the backend schedule', () => {
     backend()
     const router = renderAt('/twin?preset=evening_grid_failure&hour=20')
     await map()
-    expect(node(/^Critical buildings: 70\.0 kW served of 70\.0 kW\. Show details/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'Baseline' }))
+    expect(node(/^Essential buildings: 70\.0 kW powered of 70\.0 kW needed\. Show details/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('radio', { name: 'Without GridWise' }))
     expect(router.state.location.search).toContain('view=baseline')
-    expect((await map()).getAttribute('aria-label')).toContain('baseline schedule')
-    expect(node(/^Critical buildings: 50\.0 kW served of 70\.0 kW, 20\.0 kW unserved/)).toBeTruthy()
+    expect((await map()).getAttribute('aria-label')).toContain('without GridWise')
+    expect(node(/^Essential buildings: 50\.0 kW powered of 70\.0 kW needed, 20\.0 kW without power/)).toBeTruthy()
   })
 })
 
@@ -167,27 +167,27 @@ describe('node details', () => {
     renderAt('/twin?preset=evening_grid_failure&hour=20')
     await map()
     // Battery is selected by default.
-    expect(screen.getByRole('table', { name: 'Battery, 20:00–21:00, both schedules' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Battery, 20:00–21:00, with and without GridWise' })).toBeTruthy()
 
     fireEvent.click(node(/^Grid:/))
-    const grid = screen.getByRole('table', { name: 'Grid, 20:00–21:00, both schedules' })
-    const availability = within(grid).getByRole('rowheader', { name: 'Availability' }).closest('tr') as HTMLElement
-    expect(within(availability).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Outage', 'Outage'])
+    const grid = screen.getByRole('table', { name: 'Grid, 20:00–21:00, with and without GridWise' })
+    const availability = within(grid).getByRole('rowheader', { name: 'Status' }).closest('tr') as HTMLElement
+    expect(within(availability).getAllByRole('cell').map((c) => c.textContent)).toEqual(['Blackout', 'Blackout'])
     expect(node(/^Grid:/).getAttribute('aria-pressed')).toBe('true')
 
-    fireEvent.keyDown(node(/^Critical buildings:/), { key: 'Enter' })
-    const critical = screen.getByRole('table', { name: 'Critical buildings, 20:00–21:00, both schedules' })
-    const unserved = within(critical).getByRole('rowheader', { name: 'Unserved' }).closest('tr') as HTMLElement
+    fireEvent.keyDown(node(/^Essential buildings:/), { key: 'Enter' })
+    const critical = screen.getByRole('table', { name: 'Essential buildings, 20:00–21:00, with and without GridWise' })
+    const unserved = within(critical).getByRole('rowheader', { name: 'Without power' }).closest('tr') as HTMLElement
     expect(within(unserved).getAllByRole('cell').map((c) => c.textContent)).toEqual(['20.0 kW', '0.0 kW'])
 
-    fireEvent.keyDown(node(/^Campus bus:/), { key: ' ' })
-    const bus = screen.getByRole('table', { name: 'Campus bus, 20:00–21:00, both schedules' })
+    fireEvent.keyDown(node(/^Power hub:/), { key: ' ' })
+    const bus = screen.getByRole('table', { name: 'Power hub, 20:00–21:00, with and without GridWise' })
     const diff = within(bus).getByRole('rowheader', { name: 'Difference' }).closest('tr') as HTMLElement
     expect(within(diff).getAllByRole('cell').map((c) => c.textContent)).toEqual(['0.000 kW', '0.000 kW'])
 
-    fireEvent.click(node(/^EV hub:/))
-    expect(screen.getByRole('table', { name: 'EV charging hub, 20:00–21:00, both schedules' })).toBeTruthy()
-    expect(screen.getByText(/The fleet is plugged in only 08:00–18:00; 120 kWh delivered/)).toBeTruthy()
+    fireEvent.click(node(/^EV chargers:/))
+    expect(screen.getByRole('table', { name: 'EV chargers, 20:00–21:00, with and without GridWise' })).toBeTruthy()
+    expect(screen.getByText(/The cars are plugged in only 08:00–18:00; 120 kWh delivered/)).toBeTruthy()
   })
 })
 
@@ -196,14 +196,14 @@ describe('opening on a node from another workspace', () => {
     backend()
     const first = renderAt('/twin?preset=evening_grid_failure&hour=18&node=critical')
     await map()
-    expect(screen.getByRole('table', { name: 'Critical buildings, 18:00–19:00, both schedules' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Essential buildings, 18:00–19:00, with and without GridWise' })).toBeTruthy()
     fireEvent.click(node(/^Grid:/))
     expect(first.state.location.search).toContain('node=grid')
     cleanup()
     backend()
     renderAt('/twin?preset=evening_grid_failure&hour=18&node=reactor')
     await map()
-    expect(screen.getByRole('table', { name: 'Battery, 18:00–19:00, both schedules' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Battery, 18:00–19:00, with and without GridWise' })).toBeTruthy()
   })
 })
 
@@ -242,15 +242,15 @@ describe('motion, layout and the table alternative', () => {
     backend()
     renderAt('/twin?preset=evening_grid_failure&hour=18')
     expect((await map()).getAttribute('data-layout')).toBe('wide')
-    expect(node(/^Critical buildings:/)).toBeTruthy()
+    expect(node(/^Essential buildings:/)).toBeTruthy()
   })
 
   it('offers every hour as a table, and selecting a row moves the map', async () => {
     backend()
     const router = renderAt('/twin?preset=evening_grid_failure&hour=18')
     await map()
-    fireEvent.click(screen.getByText('Show the optimized schedule as a table'))
-    const table = screen.getByRole('table', { name: 'Hourly energy flows, optimized schedule (kW unless stated)' })
+    fireEvent.click(screen.getByText('Show the day with GridWise as a table'))
+    const table = screen.getByRole('table', { name: 'Hourly energy flows, with GridWise (kW unless stated)' })
     expect(within(table).getAllByRole('row')).toHaveLength(25)
     const row = within(table).getByRole('button', { name: '20:00–21:00' }).closest('tr') as HTMLElement
     expect(within(row).getAllByRole('cell')[0].textContent).toBe('outage')
@@ -267,7 +267,7 @@ describe('scenario context and states', () => {
     expect(JSON.parse(localStorage.getItem('gridwise-scenario') ?? '{}')).toEqual({ preset: 'evening_grid_failure', view: 'baseline', hour: 20 })
     cleanup()
     renderAt('/twin')
-    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 20:00–21:00, baseline schedule')
+    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 20:00–21:00, without GridWise')
     expect((screen.getByLabelText('Scenario') as HTMLSelectElement).value).toBe('evening_grid_failure')
   })
 
@@ -288,7 +288,7 @@ describe('scenario context and states', () => {
     backend()
     renderAt('/twin?preset=earthquake&view=sideways&hour=99')
     // Unknown preset: the shared default (normal day, no outage) at midday.
-    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 12:00–13:00, optimized schedule')
+    expect((await map()).getAttribute('aria-label')).toBe('Campus energy flows, 12:00–13:00, with GridWise')
   })
 
   it('changes preset from the selector and shares the context with the Resilience Center', async () => {
@@ -299,7 +299,7 @@ describe('scenario context and states', () => {
     expect(link.getAttribute('href')).toBe('/resilience?preset=evening_grid_failure&view=baseline&hour=19')
     fireEvent.change(screen.getByLabelText('Scenario'), { target: { value: 'normal_day' } })
     expect(router.state.location.search).toContain('preset=normal_day')
-    expect((await screen.findByRole('group', { name: 'Campus energy flows, 12:00–13:00, baseline schedule' }, PAGE))).toBeTruthy()
+    expect((await screen.findByRole('group', { name: 'Campus energy flows, 12:00–13:00, without GridWise' }, PAGE))).toBeTruthy()
     expect(fetchMock.mock.calls.map(([, init]) => init?.body)).toContain('{"preset":"normal_day"}')
   })
 

@@ -36,18 +36,18 @@ const axisTick = { fill: CHART_COLORS.axis, fontSize: 11 }
 function BalanceTooltip({ row }: { row: EnergyBalanceRow | undefined }) {
   if (!row) return null
   const lines: Array<[string, string, string]> = [
-    ['Grid import', row.gridAvailable ? formatPower(row.gridKw) : 'Grid outage', ENERGY_COLORS.grid],
+    ['From the grid', row.gridAvailable ? formatPower(row.gridKw) : 'Blackout', ENERGY_COLORS.grid],
     ['Solar used', formatPower(row.solarKw), ENERGY_COLORS.solar],
-    ['Battery discharging', formatPower(row.dischargeKw), ENERGY_COLORS.battery],
-    ['Battery charging', formatPower(row.chargeKw === null ? null : -row.chargeKw), ENERGY_COLORS.battery],
-    ['Campus demand', formatPower(row.demandKw), ENERGY_COLORS.critical],
-    ...(row.unservedKw ? ([['Demand not served', formatPower(row.unservedKw), ENERGY_COLORS.unservedCritical]] as Array<[string, string, string]>) : []),
+    ['From the battery', formatPower(row.dischargeKw), ENERGY_COLORS.battery],
+    ['Into the battery', formatPower(row.chargeKw === null ? null : -row.chargeKw), ENERGY_COLORS.battery],
+    ['Campus needs', formatPower(row.demandKw), ENERGY_COLORS.critical],
+    ...(row.unservedKw ? ([['Without power', formatPower(row.unservedKw), ENERGY_COLORS.unservedCritical]] as Array<[string, string, string]>) : []),
   ]
   return (
     <div className="rounded-control border border-line-strong bg-surface-700 px-3 py-2 text-xs shadow-lg">
       <p className="mb-1 font-medium text-fg tabular">
         {formatHourRange(row.hour)}
-        {!row.gridAvailable && <span className="ml-2 text-danger">Grid outage</span>}
+        {!row.gridAvailable && <span className="ml-2 text-danger">Blackout</span>}
       </p>
       {lines.map(([label, value, color]) => (
         <p key={label} className="flex items-center justify-between gap-4 text-fg-muted">
@@ -109,14 +109,14 @@ function BalanceChart({ run, view, selectedHour, onSelectHour }: Omit<EnergyOver
           content={(props) => <BalanceTooltip row={props.payload?.[0]?.payload as EnergyBalanceRow | undefined} />}
         />
         <ReferenceLine y={0} stroke={CHART_COLORS.gridLine} />
-        <Bar stackId="energy" dataKey="gridKw" name="Grid import" fill={ENERGY_COLORS.grid} fillOpacity={0.85} isAnimationActive={animate} />
+        <Bar stackId="energy" dataKey="gridKw" name="From the grid" fill={ENERGY_COLORS.grid} fillOpacity={0.85} isAnimationActive={animate} />
         <Bar stackId="energy" dataKey="solarKw" name="Solar used" fill={ENERGY_COLORS.solar} fillOpacity={0.85} isAnimationActive={animate} />
-        <Bar stackId="energy" dataKey="dischargeKw" name="Battery discharging" fill={ENERGY_COLORS.battery} fillOpacity={0.85} isAnimationActive={animate} />
-        <Bar stackId="energy" dataKey="chargeKw" name="Battery charging" fill={ENERGY_COLORS.battery} fillOpacity={0.35} isAnimationActive={animate} />
+        <Bar stackId="energy" dataKey="dischargeKw" name="From the battery" fill={ENERGY_COLORS.battery} fillOpacity={0.85} isAnimationActive={animate} />
+        <Bar stackId="energy" dataKey="chargeKw" name="Into the battery" fill={ENERGY_COLORS.battery} fillOpacity={0.35} isAnimationActive={animate} />
         <Line
           type="monotone"
           dataKey="demandKw"
-          name="Campus demand"
+          name="Campus needs"
           stroke={ENERGY_COLORS.critical}
           strokeWidth={2}
           dot={false}

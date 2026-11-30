@@ -12,22 +12,22 @@ export function AssumptionsPanel({ run }: { run: OptimizationRunResponse }) {
   const reading: Array<[string, string]> = [
     [
       'A simulation, not a measurement',
-      'Every value on this page comes from a synthetic, deterministic scenario run through the optimizer. GridWise is not connected to campus equipment and controls nothing.',
+      'Every number here comes from a simulated example campus. GridWise isn’t connected to real equipment.',
     ],
     [
-      'The optimizer sees the outage coming',
+      'GridWise knows the blackout is coming',
       foresight?.description ??
-        'The optimizer knows the outage hours and solar reduction in advance; the baseline reacts only once the grid is down.',
+        'GridWise is told the blackout hours and cloudy hours in advance; without GridWise, the campus only reacts once the power is gone.',
     ],
     [
       'Battery limits',
-      `${formatEnergy(battery.capacity_kwh, 0)} capacity, used between ${formatPercent(battery.min_soc_fraction * 100, 0)} and ${formatPercent(battery.max_soc_fraction * 100, 0)} (${formatEnergy(usable, 0)} usable), at most ${formatPower(battery.max_discharge_kw, 0)} discharge and ${formatPower(battery.max_charge_kw, 0)} charge, ${formatPercent(battery.charge_efficiency * battery.discharge_efficiency * 100)} round trip.`,
+      `Holds ${formatEnergy(battery.capacity_kwh, 0)}, kept between ${formatPercent(battery.min_soc_fraction * 100, 0)} and ${formatPercent(battery.max_soc_fraction * 100, 0)} full (${formatEnergy(usable, 0)} usable). Gives at most ${formatPower(battery.max_discharge_kw, 0)} and fills at most ${formatPower(battery.max_charge_kw, 0)}; it keeps ${formatPercent(battery.charge_efficiency * battery.discharge_efficiency * 100)} of the energy put in.`,
     ],
     [
-      'Load shedding',
+      'Pausing power',
       resilience.allow_load_shedding
-        ? `${formatPercent(resilience.critical_load_fraction * 100, 0)} of building demand is treated as critical in every hour. Load is shed only when supply is physically short, never to save money.`
-        : 'Load shedding is disabled for this scenario: every kWh must be served or the scenario is reported as infeasible.',
+        ? `${formatPercent(resilience.critical_load_fraction * 100, 0)} of what the buildings need counts as essential in every hour. Power is paused only when there is truly not enough, never to save money.`
+        : 'Pausing power is turned off for this scenario: every kWh must be delivered, or the scenario is reported as impossible.',
     ],
   ]
 

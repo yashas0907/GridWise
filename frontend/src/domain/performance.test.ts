@@ -14,11 +14,11 @@ describe('performanceKpis', () => {
   it('reads the five headline fields of both schedules, in order', () => {
     const kpis = performanceKpis(outage)
     expect(kpis.map((k) => [k.label, k.field])).toEqual([
-      ['Total billed cost', 'total_billed_cost_inr'],
-      ['Peak grid demand', 'peak_grid_demand_kw'],
+      ['Electricity bill', 'total_billed_cost_inr'],
+      ['Peak grid use', 'peak_grid_demand_kw'],
       ['Carbon emissions', 'carbon_emissions_kg'],
-      ['Solar share of supply', 'solar_share_of_consumption'],
-      ['Battery cycles', 'battery_equivalent_full_cycles'],
+      ['Powered by solar', 'solar_share_of_consumption'],
+      ['Battery use', 'battery_equivalent_full_cycles'],
     ])
     const k = byKey(outage)
     expect(k.bill).toMatchObject({ value: '₹28,600', baseline: '₹28,000' })
@@ -40,14 +40,14 @@ describe('performanceKpis', () => {
     expect(share.display).toBe('absolute')
     expect(share.comparison).toMatchObject({ baseline: 30, verdict: 'worsened' })
     expect(share.comparison?.absolute_change).toBeCloseTo(-1)
-    expect(share.formatAbsolute?.(1)).toBe('1.0 pp')
+    expect(share.formatAbsolute?.(1)).toBe('1.0 pts')
   })
 
   it('gives battery cycles no good/bad verdict, only the change', () => {
     const cycles = byKey(outage).cycles
     expect(cycles.comparison).toBeNull()
-    expect(cycles.neutralChange).toBe('+0.25 cycles, no verdict')
-    expect(byKey(normal).cycles.neutralChange).toBe('Same as baseline')
+    expect(cycles.neutralChange).toBe('+0.25 cycles (neither good nor bad)')
+    expect(byKey(normal).cycles.neutralChange).toBe('Same as without GridWise')
   })
 
   it('labels assumption-driven values with the backend assumption', () => {
@@ -60,8 +60,8 @@ describe('performanceKpis', () => {
       ],
     } as OptimizationRunResponse
     const k = byKey(run)
-    expect(k.bill.assumption).toEqual({ title: 'Includes a demand charge of ₹15 per kW of peak', description: 'Demand text.' })
-    expect(k.cycles.assumption?.title).toBe('Cycling is costed at ₹3 per kWh as battery wear')
+    expect(k.bill.assumption).toEqual({ title: 'Includes a peak charge of ₹15 for every kW of the day’s peak grid use', description: 'Demand text.' })
+    expect(k.cycles.assumption?.title).toBe('Each kWh through the battery is costed at ₹3 for wear and tear')
     expect(k.carbon.assumption?.description).toBe('Synthetic data text.')
     expect(k.peak.assumption).toBeUndefined()
     expect(k.solarShare.assumption).toBeUndefined()
@@ -92,7 +92,7 @@ describe('the bill note about battery energy', () => {
     expect(terminalShortfalls(outage)).toEqual({ baseline: 250, optimized: 0 })
     expect(billNote(outage)).toEqual({
       tone: 'caution',
-      text: 'The baseline ends the day 250.0 kWh short of its battery requirement, so part of its lower bill is energy borrowed from the battery and not replaced.',
+      text: 'Without GridWise, the battery ends the day 250.0 kWh emptier than it must, so part of that lower bill is battery energy borrowed and not replaced.',
     })
     expect(byKey(outage).bill.note).toEqual(billNote(outage))
   })
@@ -102,7 +102,7 @@ describe('the bill note about battery energy', () => {
       ...outage,
       optimized_metrics: { ...outage.optimized_metrics, total_billed_cost_inr: 27_000 },
     } as OptimizationRunResponse
-    expect(billNote(cheaper)?.text).toBe('The baseline also ends the day 250.0 kWh short of its battery requirement.')
+    expect(billNote(cheaper)?.text).toBe('Without GridWise, the battery also ends the day 250.0 kWh emptier than it must.')
   })
 
   it('says nothing when both schedules meet their battery requirement', () => {
@@ -114,7 +114,7 @@ describe('the bill note about battery energy', () => {
       ...normal,
       resilience: { ...normal.resilience, optimized: { ...normal.resilience.optimized, terminal_soc_shortfall_kwh: 40 } },
     } as OptimizationRunResponse
-    expect(billNote(short)?.text).toBe('The optimized schedule ends the day 40.0 kWh short of its battery requirement.')
+    expect(billNote(short)?.text).toBe('With GridWise, the battery ends the day 40.0 kWh emptier than it must.')
   })
 })
 

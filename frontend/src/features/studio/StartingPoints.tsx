@@ -18,7 +18,7 @@ const STARTING_POINTS: StartingPoint[] = [
   {
     id: 'battery',
     title: 'Double the battery',
-    question: 'Does twice the storage and power lower the peak and the bill?',
+    question: 'Does a battery twice as big cut the peak and the bill?',
     make: (b) => ({
       batteryCapacity: Math.min(3200, b.batteryCapacity * 2),
       chargePower: Math.min(800, b.chargePower * 2),
@@ -27,20 +27,20 @@ const STARTING_POINTS: StartingPoint[] = [
   },
   {
     id: 'outage',
-    title: 'Evening grid outage',
-    question: 'With the grid down 18:00–21:00, how much load can solar and the battery carry?',
+    title: 'Evening blackout',
+    question: 'With no grid from 18:00 to 21:00, how much can solar and the battery keep running?',
     make: () => ({ outageHours: [18, 19, 20], loadShedding: true }),
   },
   {
     id: 'cloudy',
     title: 'Cloudy middle of the day',
-    question: 'What changes when solar falls to 40% from 11:00 to 15:00?',
+    question: 'What happens when clouds cut the sun to 40% from 11:00 to 15:00?',
     make: () => ({ solarReductionHours: [11, 12, 13, 14], solarReductionFactor: 0.4 }),
   },
   {
     id: 'carbon',
     title: 'Price carbon higher',
-    question: 'Does a higher carbon price change when the battery charges? (It is never billed.)',
+    question: 'If GridWise cares more about carbon, does it charge the battery at different times? (Never billed.)',
     make: (b) => ({ carbonPrice: Math.min(100, Math.max(10, Math.round(b.carbonPrice * 3))) }),
   },
 ]
@@ -55,7 +55,7 @@ export function StartingPoints({ base, draft, onApply }: { base: StudioControls;
         Starting points
       </h3>
       <p className="mt-0.5 text-xs text-fg-subtle">
-        Each fills in a few inputs below, on top of your draft. Nothing runs until you press Run optimization.
+        Each one sets a few sliders for you. Nothing runs until you press Run optimization.
       </p>
       <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
         {STARTING_POINTS.map((point) => {

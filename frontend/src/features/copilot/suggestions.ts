@@ -29,10 +29,10 @@ export function topicGroups(target: CopilotTarget): TopicGroup[] {
       label: 'Cost and peak',
       questions: ['Why did the bill change?', 'Why is the peak what it is?', 'What is a demand charge?'],
     },
-    { id: 'solar', label: 'Solar and carbon', questions: ['How much solar was used?', 'Why is the optimized carbon result different?'] },
+    { id: 'solar', label: 'Solar and carbon', questions: ['How much solar was used?', 'Why is carbon different with GridWise?'] },
     {
       id: 'resilience',
-      label: 'Resilience',
+      label: 'Blackouts',
       questions: [
         hasOutage(target) ? 'Which loads were protected during an outage?' : 'Which loads were protected?',
         ...(criticalShort(target) ? ['Why was critical load not fully served?'] : []),
@@ -40,12 +40,12 @@ export function topicGroups(target: CopilotTarget): TopicGroup[] {
     },
     {
       id: 'compare',
-      label: 'How the optimizer works',
-      questions: ['Explain the difference between baseline and optimized schedules.', 'What does the optimizer minimize?'],
+      label: 'How GridWise decides',
+      questions: ['What is the difference with and without GridWise?', 'What does the optimizer minimize?'],
     },
     {
       id: 'next',
-      label: 'Operations and what-if',
+      label: 'What to do, and what-if',
       questions: [
         'What operational actions should the campus operator consider?',
         'What happens when battery capacity changes?',
@@ -65,8 +65,8 @@ export function quickQuestions(target: CopilotTarget): string[] {
   const byWorkspace: Record<string, string[]> = {
     twin: [hour, battery, 'Why is the peak what it is?', 'Summarize the current scenario in simple language.'],
     resilience: [protectedLoads, ...(criticalShort(target) ? ['Why was critical load not fully served?'] : []), battery, 'What operational actions should the campus operator consider?'],
-    studio: ['Summarize the current scenario in simple language.', 'Why did the bill change?', 'Explain the difference between baseline and optimized schedules.', battery],
-    analytics: ['Why did the bill change?', 'Why is the peak what it is?', 'Why is the optimized carbon result different?', protectedLoads],
+    studio: ['Summarize the current scenario in simple language.', 'Why did the bill change?', 'What is the difference with and without GridWise?', battery],
+    analytics: ['Why did the bill change?', 'Why is the peak what it is?', 'Why is carbon different with GridWise?', protectedLoads],
   }
   return (
     byWorkspace[target.context.workspace] ?? [
